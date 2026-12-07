@@ -898,7 +898,24 @@ export function createApp(cfg, deps = {}) {
         "listed below — never invent experience, numbers or skills not in this list. " +
         "Call submit_analysis with your result. The fact bank is the source of truth: if a " +
         "dictionary description below says the candidate lacks something a fact shows, the " +
-        "fact wins.\n\nCANDIDATE FACT BANK:\n" + factSummary +
+        "fact wins.\n\n" +
+        // 2026-12-07 (Blakes "Financial Systems Specialist"): four of six gap
+        // tags were "asset" items, and degree-requirement [PARTIAL] was used for
+        // "Bachelor's in computer science or related field", which the
+        // software-engineering bachelor's covers — its label says it is only
+        // still open for WES/Canadian/Master's requirements.
+        "GAP RULES:\n" +
+        "1. gaps and gap_tags list only what the posting REQUIRES (required, must have, " +
+        "minimum, 'you have', plain qualification lines). Anything marked asset, nice to " +
+        "have, preferred, a plus, bonus or familiarity-is-an-asset is NOT a gap: never put it " +
+        "in gaps or gap_tags. It may lower match_score a little and may be mentioned in " +
+        "reasoning.\n" +
+        "2. A [PARTIAL] slug may be used only when this posting asks for exactly the part its " +
+        "description says is still open. If the posting asks only for the part that is closed " +
+        "(e.g. 'Bachelor's degree in computer science or a related field' with no Canadian " +
+        "assessment, Canadian degree or Master's), it is covered: no gap.\n" +
+        "3. Every fact counts as evidence, whatever its strength.\n\n" +
+        "CANDIDATE FACT BANK:\n" + factSummary +
         "\n\nEXISTING GAP-TAG DICTIONARY (reuse these slugs when a gap matches one; only " +
         "coin a new short kebab-case slug when it doesn't). Never put a [CLOSED] slug in " +
         "gap_tags: the candidate has that evidence. If a narrower part of it is still missing " +

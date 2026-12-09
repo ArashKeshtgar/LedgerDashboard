@@ -576,3 +576,51 @@ print(sum(1 for br in d.element.body.iter("{http://schemas.openxmlformats.org/wo
     expect(await combineCoverLetterAndResumeDocx(dir, python)).toEqual({ skipped: "no cover letter .docx to combine" });
   });
 });
+
+import { missingPackageFields, normalizePackageInput } from "../src/packageInput.js";
+
+describe("package input from the build call", () => {
+  const good = {
+    summary: "s",
+    bullets: [{ fact_id: "exp.dena.x", text: "t" }],
+    skill_ids: ["skill.languages"],
+    cover_letter_markdown: "c",
+  };
+
+  it("leaves a well-formed package alone", () => {
+    expect(normalizePackageInput(good)).toEqual(good);
+    expect(missingPackageFields(good)).toEqual([]);
+  });
+
+  it("unwraps a package sent inside one extra object key", () => {
+    const pkg = normalizePackageInput({ package: good });
+    expect(pkg).toEqual(good);
+    expect(missingPackageFields(pkg)).toEqual([]);
+  });
+
+  it("parses array fields that arrive as JSON strings", () => {
+    const pkg = normalizePackageInput({
+      ...good,
+      bullets: JSON.stringify(good.bullets),
+      skill_ids: ' ["skill.languages"] ',
+    });
+    expect(pkg.bullets).toEqual(good.bullets);
+    expect(pkg.skill_ids).toEqual(["skill.languages"]);
+  });
+
+  it("names fields that are missing, empty or the wrong type (the SGI build, 2026-12-07)", () => {
+    expect(missingPackageFields(normalizePackageInput({ summary: "s", cover_letter_markdown: "c" }))).toEqual([
+      "bullets",
+      "skill_ids",
+    ]);
+    expect(missingPackageFields({ ...good, skill_ids: [], summary: "  " })).toEqual(["summary"]);
+    expect(missingPackageFields({ ...good, bullets: [], skill_ids: "x" })).toEqual(["bullets", "skill_ids"]);
+    expect(missingPackageFields(normalizePackageInput({ ...good, bullets: "not json" }))).toEqual(["bullets"]);
+    expect(missingPackageFields(normalizePackageInput(null))).toEqual([
+      "summary",
+      "bullets",
+      "skill_ids",
+      "cover_letter_markdown",
+    ]);
+  });
+});

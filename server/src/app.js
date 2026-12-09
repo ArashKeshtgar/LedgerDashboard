@@ -29,6 +29,7 @@ import { isStoreValidationError } from "./stores/sqlStore.js";
 import { registerTruthRoutes } from "./truthRoutes.js";
 import { registerEvalRoutes } from "./evalRoutes.js";
 import { registerInterviewRoutes } from "./interviewRoutes.js";
+import { missingPackageFields, normalizePackageInput } from "./packageInput.js";
 import { bankFingerprint, gapStatus, readFacts, readGapAliases, resolveGapAliases } from "./truthBank.js";
 
 const VALIDATE_TIMEOUT_MS = 30_000;
@@ -1239,7 +1240,8 @@ export function createApp(cfg, deps = {}) {
         recordUsage(folderPath, usageRecord(attempt ? "build-repair" : "build", message, request.model));
         const toolUse = message.content.find((b) => b.type === "tool_use");
         if (!toolUse) throw new Error("Model did not return a structured package");
-        generated = toolUse.input;
+        generated = normalizePackageInput(toolUse.input);
+        const missingFields = missingPackageFields(generated);
 
         const plan = {
           base_variant,
@@ -1258,7 +1260,19 @@ export function createApp(cfg, deps = {}) {
         const missingRoles = requiredRolePrefixes(facts, base_variant).filter(
           (prefix) => !(generated.bullets || []).some((b) => (b.fact_id || "").startsWith(`${prefix}.`))
         );
-        validation = missingRoles.length
+        validation = missingFields.length
+          ? {
+              status: 1,
+              stdout:
+                `ERROR: the submit_package call was missing required field(s): ${missingFields.join(", ")} ` +
+                `(top-level keys received: ${Object.keys(toolUse.input || {}).join(", ") || "none"}). ` +
+                "Send the WHOLE package again with every field at the top level of the tool input: " +
+                "summary (string), bullets (array of {fact_id, text}, with every employment role), " +
+                "skill_ids (array of skill fact ids), match_report_markdown, " +
+                "interview_questions_markdown and cover_letter_markdown. Do not wrap them in another " +
+                "object and do not send arrays as strings.\n",
+            }
+          : missingRoles.length
           ? {
               status: 1,
               stdout:
@@ -1318,6 +1332,23 @@ export function createApp(cfg, deps = {}) {
         saveBuildError("guardian-warning", guardianWarnings);
       } else if (existsSync(buildErrorPath)) {
         unlinkSync(buildErrorPath);
+      }
+
+      // Still no bullets/skills after the repair turn: build.py can't render
+      // that (it crashed with KeyError: 'skill_ids'), so stop here with a
+      // clear message instead of a Python traceback.
+      const stillMissing = missingPackageFields(generated);
+      if (stillMissing.length) {
+        unlinkSync(planPath);
+        saveBuildError("model-incomplete", [
+          `the model left out ${stillMissing.join(", ")} twice (build + repair turn)`,
+          ...guardianWarnings,
+        ]);
+        return res.status(502).json({
+          error:
+            `The model returned an incomplete package twice (missing: ${stillMissing.join(", ")}). ` +
+            "Nothing was built — click Build again.",
+        });
       }
 
       // Render into the folder /analyze already created.

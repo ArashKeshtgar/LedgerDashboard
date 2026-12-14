@@ -41,6 +41,19 @@ const BUILD_TIMEOUT_MS = 180_000;
 // same interface); application folders, the fact bank and the engine
 // scripts are always files under cfg.jobsearchDir. `deps.anthropic` lets
 // tests swap the Claude client for a fake.
+// The model wrote the analysis fields inside `reasoning` and they couldn't be
+// taken back out. analyzePosting retries this one once, since a fresh call
+// usually comes back well-formed.
+class MalformedAnalysisError extends Error {}
+
+// Analyze and build run on Opus 5.5 (chosen 2026-12-14 over Sonnet 5 for
+// sharper scoring and résumé text). Opus 5.5 always thinks and rejects a
+// forced tool_choice, so both calls use "auto" with a prompt line that
+// names the one tool to call. Effort defaults to medium on this model, so
+// it is set explicitly; max_tokens leaves room for the thinking.
+const ENGINE_MODEL = "claude-opus-5-5";
+const ENGINE_OUTPUT_CONFIG = { effort: "high" };
+
 export function createApp(cfg, deps = {}) {
   const store = deps.store;
   if (!store) throw new Error("createApp needs deps.store (see stores/index.js)");
@@ -778,10 +791,14 @@ export function createApp(cfg, deps = {}) {
     const text = a.reasoning;
     for (const field of ["gaps", "gap_tags"]) {
       if (Array.isArray(a[field]) && a[field].length) continue;
-      const m = text.match(new RegExp(`<parameter name="${field}">([\\s\\S]*?)</parameter>`));
+      // The last leaked field often has no closing tag (the string just
+      // ends, or an </invoke> follows), so stop at whichever comes first.
+      const m = text.match(
+        new RegExp(`<parameter name="${field}">([\\s\\S]*?)(?:</parameter>|(?=<parameter\\b)|(?=</?invoke\\b)|$)`)
+      );
       if (!m) continue;
       try {
-        const value = JSON.parse(m[1]);
+        const value = JSON.parse(m[1].trim());
         if (Array.isArray(value) && value.every((v) => typeof v === "string")) a[field] = value;
       } catch {
         // left empty; the check below refuses the analysis
@@ -789,7 +806,10 @@ export function createApp(cfg, deps = {}) {
     }
     a.reasoning = text.slice(0, text.search(LEAK_RE)).trim();
     if (!a.reasoning || !(a.gaps || []).length || !(a.gap_tags || []).length) {
-      throw new Error("Analysis came back malformed (fields inside the reasoning text) — nothing was saved, try again");
+      // Kept in the log: until 2026-12-14 the raw text was thrown away, so a
+      // repeated failure left nothing to read.
+      console.error(`[claude] analyze leak not recoverable, raw reasoning: ${JSON.stringify(text).slice(0, 3000)}`);
+      throw new MalformedAnalysisError("Analysis came back malformed (fields inside the reasoning text) — nothing was saved, try again");
     }
     return a;
   }
@@ -800,6 +820,9 @@ export function createApp(cfg, deps = {}) {
   function normalizeAnalysis(message) {
     if (message.stop_reason === "max_tokens") {
       throw new Error("Analysis was cut off (max_tokens) — nothing was saved, try again");
+    }
+    if (message.stop_reason === "refusal") {
+      throw new Error("The model declined to score this posting (refusal) — nothing was saved, try again");
     }
     const toolUse = message.content.find((b) => b.type === "tool_use");
     if (!toolUse) throw new Error("Model did not return a structured analysis");
@@ -891,13 +914,14 @@ export function createApp(cfg, deps = {}) {
     // said "all relational" after ReBiomed added MongoDB facts, and the model
     // trusted the description over the facts) — so the facts are ranked first.
     const client = anthropicClient();
-    const message = await client.messages.create({
-      model: "claude-sonnet-5",
-      max_tokens: 4096,
+    const request = {
+      model: ENGINE_MODEL,
+      max_tokens: 16000,
+      output_config: ENGINE_OUTPUT_CONFIG,
       system: cachedSystem(
         "You are scoring how well a job posting matches a candidate, using ONLY the facts " +
         "listed below — never invent experience, numbers or skills not in this list. " +
-        "Call submit_analysis with your result. The fact bank is the source of truth: if a " +
+        "Reply only by calling the submit_analysis tool, exactly once. The fact bank is the source of truth: if a " +
         "dictionary description below says the candidate lacks something a fact shows, the " +
         "fact wins.\n\n" +
         // 2026-12-07 (Blakes "Financial Systems Specialist"): four of six gap
@@ -927,14 +951,26 @@ export function createApp(cfg, deps = {}) {
         { role: "user", content: `Job posting for ${role} at ${company}:\n\n${postingText}` },
       ],
       tools: [ANALYZE_TOOL],
-      tool_choice: { type: "tool", name: "submit_analysis" },
-    });
-    logUsage("analyze", message);
-    const usage = usageRecord(folder ? "reanalyze" : "analyze", message, "claude-sonnet-5");
-    // Filed before normalizeAnalysis, which can still throw: a failed call
-    // was paid for all the same.
-    if (folder) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), usage);
-    return { ...normalizeAnalysis(message), usage };
+      tool_choice: { type: "auto" },
+    };
+    // A leaked-fields reply failed three clicks in a row on 2026-12-14 and
+    // then came back fine, so one automatic retry saves the human the
+    // re-click. The second call reads the cached system prompt (~10% price).
+    const usages = [];
+    for (let attempt = 0; ; attempt++) {
+      const message = await client.messages.create(request);
+      logUsage(attempt ? "analyze-retry" : "analyze", message);
+      const usage = usageRecord(folder ? "reanalyze" : "analyze", message, request.model);
+      usages.push(usage);
+      // Filed before normalizeAnalysis, which can still throw: a failed call
+      // was paid for all the same.
+      if (folder) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), usage);
+      try {
+        return { ...normalizeAnalysis(message), usage, usages };
+      } catch (err) {
+        if (!(err instanceof MalformedAnalysisError) || attempt >= 1) throw err;
+      }
+    }
   }
 
   // Every Claude call spends API credit, so it has to start from a click in
@@ -1023,7 +1059,7 @@ export function createApp(cfg, deps = {}) {
         gap_tags: analysis.gap_tags.join(","),
       });
       writeFileSync(path.join(APPLICATIONS_DIR, folder, "posting.txt"), postingText, "utf-8");
-      recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), analysis.usage);
+      for (const u of analysis.usages) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), u);
       saveAnalysis(folder, analysis);
       const createdRow = await withPipelineFor(folder);
 
@@ -1177,10 +1213,12 @@ export function createApp(cfg, deps = {}) {
 
       const client = anthropicClient();
       const request = {
-        model: "claude-sonnet-5",
-        max_tokens: 8192,
+        model: ENGINE_MODEL,
+        max_tokens: 16000,
+        output_config: ENGINE_OUTPUT_CONFIG,
         system: cachedSystem(
           "You are building a tailored job application package using ONLY the fact bank below. " +
+          "Reply only by calling the submit_package tool, exactly once. " +
           "Rules: every bullet must cite a real fact_id from the bank; any number you write in a " +
           "bullet must be exactly one of that fact's allowed_numbers (or omit numbers entirely); " +
           "never use any of that fact's forbidden words/phrases; never use any form of the verbs " +
@@ -1222,7 +1260,7 @@ export function createApp(cfg, deps = {}) {
           },
         ],
         tools: [buildPlanTool(facts, base_variant)],
-        tool_choice: { type: "tool", name: "submit_package" },
+        tool_choice: { type: "auto" },
       };
 
       // Guardian check BEFORE anything is written to disk. A rejected package
@@ -1238,6 +1276,12 @@ export function createApp(cfg, deps = {}) {
         const message = await client.messages.create(request);
         logUsage("build", message);
         recordUsage(folderPath, usageRecord(attempt ? "build-repair" : "build", message, request.model));
+        if (message.stop_reason === "refusal") {
+          throw new Error("The model declined to build this package (refusal) — nothing was written, try again");
+        }
+        if (message.stop_reason === "max_tokens") {
+          throw new Error("The package was cut off (max_tokens) — nothing was written, try again");
+        }
         const toolUse = message.content.find((b) => b.type === "tool_use");
         if (!toolUse) throw new Error("Model did not return a structured package");
         generated = normalizePackageInput(toolUse.input);

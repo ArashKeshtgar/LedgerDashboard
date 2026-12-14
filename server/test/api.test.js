@@ -436,6 +436,40 @@ describe("resume engine", () => {
     expect(row.analysis.gaps).toEqual(["No Interac experience."]);
   });
 
+  it("analyze recovers a leaked last field that has no closing tag", async () => {
+    const anthropic = fakeAnthropic(() => ({
+      base_variant: "dotnet_azure", match_score: 70, recommendation: "apply",
+      reasoning: 'Good fit.</reasoning>\n<parameter name="gaps">["No Kafka."]</parameter>\n' +
+        '<parameter name="gap_tags">["kafka-streaming"]\n',
+      gaps: [], gap_tags: [],
+    }));
+    server = await start(testConfig(data.root), { anthropic });
+    const res = await server.call("POST", "/api/packages/analyze", {
+      body: { company: "Strive", role: "Dev", postingText: "Kafka." },
+    });
+    expect(res.status).toBe(200);
+    const { folder } = await res.json();
+    const row = await (await server.call("GET", `/api/applications/${folder}`)).json();
+    expect(row.gap_tags).toBe("kafka-streaming");
+    expect(anthropic.calls).toHaveLength(1);
+  });
+
+  it("analyze retries once when the leaked fields can't be recovered", async () => {
+    let call = 0;
+    const anthropic = fakeAnthropic(() => (++call === 1
+      ? { base_variant: "dotnet_azure", match_score: 70, recommendation: "apply",
+        reasoning: 'Ok.</reasoning><parameter name="gaps">[not json', gaps: [], gap_tags: [] }
+      : { base_variant: "dotnet_azure", match_score: 80, recommendation: "apply",
+        reasoning: "Ok.", gaps: ["No Kafka."], gap_tags: ["kafka-streaming"] }));
+    server = await start(testConfig(data.root), { anthropic });
+    const res = await server.call("POST", "/api/packages/analyze", {
+      body: { company: "Strive", role: "Dev", postingText: "Kafka." },
+    });
+    expect(res.status).toBe(200);
+    expect(anthropic.calls).toHaveLength(2);
+    expect((await res.json()).match_score).toBe(80);
+  });
+
   it("analyze saves nothing when leaked fields can't be recovered", async () => {
     const anthropic = fakeAnthropic(() => ({
       base_variant: "itsupport", match_score: 46, recommendation: "skip",

@@ -669,6 +669,16 @@ export function createApp(cfg, deps = {}) {
       .map((f) => f.id.split(".").slice(0, 2).join("."));
   }
 
+  // Bullets every résumé of a variant must carry, whatever the posting.
+  // exp.ctdi.test_automation is the candidate's only Canadian technical
+  // experience, yet the model left it out of about half the developer
+  // résumés built after it was added (22 of 49, 2026-11-25 to 2026-12-14),
+  // so Arash made it mandatory for developer résumés (2026-12-14).
+  function requiredFactIds(facts, variant) {
+    const ids = variant === "itsupport" ? [] : ["exp.ctdi.test_automation"];
+    return ids.filter((id) => facts[id] || Object.values(facts).some((f) => f.id === id));
+  }
+
   // Skill facts eligible for this build's TECHNICAL SKILLS section: shared
   // lines, lines tagged for the chosen base_variant, and "pool" lines
   // (conditional on an exp.tarashe bullet also being selected — validate.py
@@ -1245,6 +1255,13 @@ export function createApp(cfg, deps = {}) {
               "applications fail), include at most 1-2 short project sections, and never claim a " +
               "certification — the candidate has none.\n\n"
             : "") +
+          (requiredFactIds(facts, base_variant).length
+            ? "ALSO ALWAYS include these bullets under their role, whatever the posting, because " +
+              "they are the candidate's only Canadian technical experience: " +
+              requiredFactIds(facts, base_variant).join(", ") +
+              ". Word them toward the posting (testing, automation, Python, diagnosing failures, " +
+              "verifying results) but keep the facts.\n\n"
+            : "") +
           "FACT BANK (JSON lines):\n" + factDetail,
           caveats
             ? "The candidate has real gaps for this posting — address them honestly in the " +
@@ -1304,6 +1321,9 @@ export function createApp(cfg, deps = {}) {
         const missingRoles = requiredRolePrefixes(facts, base_variant).filter(
           (prefix) => !(generated.bullets || []).some((b) => (b.fact_id || "").startsWith(`${prefix}.`))
         );
+        const missingRequired = requiredFactIds(facts, base_variant).filter(
+          (id) => !(generated.bullets || []).some((b) => b.fact_id === id)
+        );
         validation = missingFields.length
           ? {
               status: 1,
@@ -1322,6 +1342,14 @@ export function createApp(cfg, deps = {}) {
               stdout:
                 `ERROR: employment role(s) missing from the résumé: ${missingRoles.join(", ")} — ` +
                 "every role needs at least one bullet, or the timeline shows a gap\n",
+            }
+          : missingRequired.length
+          ? {
+              status: 1,
+              stdout:
+                `ERROR: required bullet(s) missing from the résumé: ${missingRequired.join(", ")} — ` +
+                "these must always be included under their role (the candidate's only Canadian " +
+                "technical experience); add them and send the whole package again\n",
             }
           : await runProcess(python, [path.join(ENGINE_DIR, "validate.py"), planPath], {
               timeoutMs: cfg.validateTimeoutMs ?? VALIDATE_TIMEOUT_MS,

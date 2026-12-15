@@ -817,6 +817,30 @@ describe("resume engine", () => {
     expect((await res.json()).guardian_warnings[0]).toContain("exp.acme");
   });
 
+  it("sends a developer package without the CTDI automation bullet back for repair, not an IT one", async () => {
+    writeFileSync(
+      path.join(data.engine, "facts", "experience.yml"),
+      "- id: exp.ctdi.test_automation\n  claim: Built a test automation station\n  tags: [exp.ctdi]\n  strength: strong\n"
+    );
+    const anthropic = fakeAnthropic(() => packageInput);
+    server = await start(testConfig(data.root), { anthropic });
+    const body = {
+      folder: FOLDER_A, company: "Acme", role: "Backend Developer",
+      postingText: "posting", base_variant: "dotnet_azure",
+    };
+
+    const res = await server.call("POST", "/api/packages/build", { body });
+    expect(res.status).toBe(201);
+    expect(anthropic.calls[0].system.map((b) => b.text).join("")).toContain("exp.ctdi.test_automation");
+    expect(anthropic.calls).toHaveLength(2);
+    expect(anthropic.calls[1].messages.at(-1).content[0].content).toContain("exp.ctdi.test_automation");
+    expect((await res.json()).guardian_warnings[0]).toContain("exp.ctdi.test_automation");
+
+    const it = await server.call("POST", "/api/packages/build", { body: { ...body, base_variant: "itsupport" } });
+    expect(it.status).toBe(201);
+    expect(anthropic.calls).toHaveLength(3);
+  });
+
   it("kills a hung validate step and answers 504 instead of hanging", async () => {
     writeFileSync(path.join(data.engine, "validate.py"), "setTimeout(() => {}, 60000);\n");
     const anthropic = fakeAnthropic(() => packageInput);

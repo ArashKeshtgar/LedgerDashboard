@@ -46,13 +46,16 @@ const BUILD_TIMEOUT_MS = 180_000;
 // usually comes back well-formed.
 class MalformedAnalysisError extends Error {}
 
-// Analyze and build run on Opus 5.5 (chosen 2026-12-14 over Sonnet 5 for
-// sharper scoring and résumé text). Opus 5.5 always thinks and rejects a
-// forced tool_choice, so both calls use "auto" with a prompt line that
+// Analyze runs on Sonnet 5: on Opus 5.5 (2026-12-14 to 12-19) a re-analyze
+// averaged $0.149 against $0.047, too much for a scoring call.
+const ANALYZE_MODEL = "claude-sonnet-5";
+
+// Build runs on Opus 5.5 for sharper résumé text. Opus 5.5 always thinks and
+// rejects a forced tool_choice, so build uses "auto" with a prompt line that
 // names the one tool to call. Effort defaults to medium on this model, so
 // it is set explicitly; max_tokens leaves room for the thinking.
-const ENGINE_MODEL = "claude-opus-5-5";
-const ENGINE_OUTPUT_CONFIG = { effort: "high" };
+const BUILD_MODEL = "claude-opus-5-5";
+const BUILD_OUTPUT_CONFIG = { effort: "high" };
 
 export function createApp(cfg, deps = {}) {
   const store = deps.store;
@@ -925,13 +928,12 @@ export function createApp(cfg, deps = {}) {
     // trusted the description over the facts) — so the facts are ranked first.
     const client = anthropicClient();
     const request = {
-      model: ENGINE_MODEL,
-      max_tokens: 16000,
-      output_config: ENGINE_OUTPUT_CONFIG,
+      model: ANALYZE_MODEL,
+      max_tokens: 4096,
       system: cachedSystem(
         "You are scoring how well a job posting matches a candidate, using ONLY the facts " +
         "listed below — never invent experience, numbers or skills not in this list. " +
-        "Reply only by calling the submit_analysis tool, exactly once. The fact bank is the source of truth: if a " +
+        "Call submit_analysis with your result. The fact bank is the source of truth: if a " +
         "dictionary description below says the candidate lacks something a fact shows, the " +
         "fact wins.\n\n" +
         // 2026-12-07 (Blakes "Financial Systems Specialist"): four of six gap
@@ -961,7 +963,7 @@ export function createApp(cfg, deps = {}) {
         { role: "user", content: `Job posting for ${role} at ${company}:\n\n${postingText}` },
       ],
       tools: [ANALYZE_TOOL],
-      tool_choice: { type: "auto" },
+      tool_choice: { type: "tool", name: "submit_analysis" },
     };
     // A leaked-fields reply failed three clicks in a row on 2026-12-14 and
     // then came back fine, so one automatic retry saves the human the
@@ -1223,9 +1225,9 @@ export function createApp(cfg, deps = {}) {
 
       const client = anthropicClient();
       const request = {
-        model: ENGINE_MODEL,
+        model: BUILD_MODEL,
         max_tokens: 16000,
-        output_config: ENGINE_OUTPUT_CONFIG,
+        output_config: BUILD_OUTPUT_CONFIG,
         system: cachedSystem(
           "You are building a tailored job application package using ONLY the fact bank below. " +
           "Reply only by calling the submit_package tool, exactly once. " +

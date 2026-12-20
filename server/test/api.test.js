@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { FOLDER_A, FOLDER_B, fakeAnthropic, makeDataDir, startApp, testConfig } from "./fixture.js";
+import { importNextActionGuesses } from "../src/guess.js";
 import { createCsvStore } from "../src/stores/csvStore.js";
 import { createSqlStore } from "../src/stores/sqlStore.js";
 import { migrateCsvToSql } from "../src/stores/migrate.js";
@@ -45,6 +46,105 @@ afterEach(async () => {
 
 const start = (cfg, deps = {}) => startApp(cfg, { ...deps, store });
 const ledgerFolders = async () => (await store.listApplications()).map((r) => r.folder);
+
+describe("guessing game", () => {
+  const appDir = (f) => path.join(data.engine, "applications", f);
+  const guessFile = (f) => JSON.parse(readFileSync(path.join(appDir(f), "guess.json"), "utf-8"));
+  const analysis = (score) => ({
+    base_variant: "dotnet_azure", match_score: score, recommendation: "apply",
+    reasoning: "Ok.", gaps: [], gap_tags: [],
+  });
+  const nightly = { company: "Initech", role: "Dev", postingText: "C#", variant: "dotnet_azure", match_score: 70 };
+  const get = async (folder) => (await server.call("GET", `/api/applications/${folder}`)).json();
+
+  it("hides a nightly estimate until it is guessed or passed, once", async () => {
+    server = await start(testConfig(data.root));
+    const row = await (await server.call("POST", "/api/applications", { body: nightly })).json();
+    expect(row).toMatchObject({ scoreHidden: true, canGuess: true, guess: null, match_score: "70" });
+    const put = (body) => server.call("PUT", `/api/applications/${row.folder}/guess`, { body });
+    for (const bad of [{}, { score: 101 }, { score: "abc" }, { score: 70.5 }, { score: true }]) {
+      expect((await put(bad)).status).toBe(400);
+    }
+    const guessed = await (await put({ score: 65 })).json();
+    expect(guessed).toMatchObject({ scoreHidden: false, canGuess: false, guess: { score: 65, ai_score: 70, coins: 5 } });
+    expect((await put({ score: 70 })).status).toBe(409);
+
+    const other = await (await server.call("POST", "/api/applications", { body: nightly })).json();
+    const passed = await (await server.call("PUT", `/api/applications/${other.folder}/guess`, { body: { pass: true } })).json();
+    expect(passed).toMatchObject({ scoreHidden: false, canGuess: false, guess: null });
+  });
+
+  it("settles a guess against the analysis, and refuses one after the score was seen", async () => {
+    const anthropic = fakeAnthropic(() => analysis(74));
+    server = await start(testConfig(data.root), { anthropic });
+    const first = await (await server.call("POST", "/api/packages/analyze", {
+      body: { company: "Initech", role: "Dev", postingText: "C#", guess: 72 },
+    })).json();
+    expect(first.guess).toEqual({ score: 72, ai_score: 74, coins: 10 });
+
+    const draft = await (await server.call("POST", "/api/applications", { body: nightly })).json();
+    const re = await (await server.call("POST", "/api/packages/reanalyze", { body: { folder: draft.folder, guess: 50 } })).json();
+    expect(re.application.guess).toEqual({ score: 50, ai_score: 74, coins: 0 });
+    expect(re.previous.match_score).toBe("");
+
+    const paid = anthropic.calls.length;
+    const again = await server.call("POST", "/api/packages/reanalyze", { body: { folder: draft.folder, guess: 74 } });
+    expect(again.status).toBe(409);
+    expect((await server.call("POST", "/api/packages/analyze", {
+      body: { company: "X", role: "Y", postingText: "Z", guess: 500 },
+    })).status).toBe(400);
+    expect(anthropic.calls).toHaveLength(paid);
+    // No guess sent: analyzing a hidden one just shows it.
+    const other = await (await server.call("POST", "/api/applications", { body: nightly })).json();
+    await server.call("POST", "/api/packages/reanalyze", { body: { folder: other.folder } });
+    expect(await get(other.folder)).toMatchObject({ scoreHidden: false, canGuess: false, guess: null });
+  });
+
+  it("keeps a skipped posting's folder, cost and guess, out of the ledger", async () => {
+    const anthropic = {
+      messages: {
+        create: async () => ({
+          model: "claude-sonnet-5", usage: { input_tokens: 1000, output_tokens: 1000 },
+          content: [{ type: "tool_use", input: analysis(40) }],
+        }),
+      },
+    };
+    server = await start(testConfig(data.root), { anthropic });
+    const { folder } = await (await server.call("POST", "/api/packages/analyze", {
+      body: { company: "Initech", role: "Dev", postingText: "C#", guess: 38 },
+    })).json();
+    expect((await server.call("POST", `/api/applications/${folder}/skip`)).status).toBe(200);
+    expect(await ledgerFolders()).not.toContain(folder);
+    expect(existsSync(appDir(folder))).toBe(false);
+
+    const game = await (await server.call("GET", "/api/game")).json();
+    expect(game.coins).toBe(10);
+    expect(game.skipped).toMatchObject({ count: 1, usd: 0.012, coins: 10 });
+    expect(game.skipped.list[0]).toMatchObject({ company: "Initech", guess: { score: 38, ai_score: 40 } });
+    const usage = await (await server.call("GET", "/api/usage")).json();
+    expect(usage.usd).toBeCloseTo(0.012, 6);
+    expect(usage.packages[0]).toMatchObject({ folder: `_skipped/${folder}`, company: "Initech" });
+
+    await server.call("POST", "/api/pipeline-events", { body: { folder: FOLDER_A, stage: "applied" } });
+    expect((await server.call("POST", `/api/applications/${FOLDER_A}/skip`)).status).toBe(409);
+    expect((await server.call("POST", "/api/applications/nope/skip")).status).toBe(404);
+  });
+
+  it("moves the numbers kept in Next action, once, and leaves other text alone", async () => {
+    await store.updateApplication(FOLDER_A, { next_action: "66" });
+    await store.updateApplication(FOLDER_B, { next_action: "call 66" });
+    const dir = path.join(data.engine, "applications");
+    expect(await importNextActionGuesses(store, dir)).toHaveLength(1);
+    expect((await store.getApplication(FOLDER_A)).next_action).toBe("66"); // a dry run changes nothing
+    expect(await importNextActionGuesses(store, dir, { apply: true })).toHaveLength(1);
+    expect(await importNextActionGuesses(store, dir, { apply: true })).toHaveLength(0);
+    expect(guessFile(FOLDER_A)).toMatchObject({ status: "guessed", score: 66, ai_score: 70, origin: "next_action" });
+    expect((await store.getApplication(FOLDER_A)).next_action).toBe("");
+    expect((await store.getApplication(FOLDER_B)).next_action).toBe("call 66");
+    server = await start(testConfig(data.root));
+    expect(await (await server.call("GET", "/api/game")).json()).toMatchObject({ coins: 5, guesses: 1, aiHigher: 1 });
+  });
+});
 
 describe("evaluation", () => {
   const appDir = (f) => path.join(data.engine, "applications", f);

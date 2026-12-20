@@ -42,7 +42,7 @@ export default function HealthPage() {
 
   const reanalyze = async (folder) => {
     const r = await reanalyzePackage(folder, analyzeModel);
-    return `Re-analyzed: ${r.previous.gap_tags || "none"} → ${r.gap_tags.join(",") || "none"} (match ${r.previous.match_score} → ${r.match_score})`;
+    return `Re-analyzed: ${r.previous.gap_tags || "none"} → ${r.gap_tags.join(",") || "none"} (match ${r.previous.match_score || "—"} → ${r.match_score})`;
   };
 
   // One at a time: each is a paid model call, and a failure shouldn't stop the rest.

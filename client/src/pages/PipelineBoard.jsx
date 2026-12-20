@@ -112,9 +112,9 @@ function PendingCard({ app, onApprove, approving, onDelete, deleting }) {
       <div className="pipeline-card-foot">
         <span
           className="pipeline-card-score"
-          style={{ background: matchColor(app.match_score) }}
+          style={{ background: app.scoreHidden ? "#6c757d" : matchColor(app.match_score) }}
         >
-          {app.match_score}%
+          {app.scoreHidden ? "🎯 ?" : `${app.match_score}%`}
         </span>
         <button
           type="button"
@@ -197,8 +197,9 @@ export default function PipelineBoard() {
   if (error) return <div className="alert alert-danger">{error}</div>;
   if (!rows) return <div className="text-center py-5 text-muted">Loading…</div>;
 
-  const matchTest = (score) => {
-    const n = Number(score);
+  // A hidden score (guessing game) only shows under "All": a band would give it away.
+  const matchTest = (row) => {
+    const n = row.scoreHidden ? NaN : Number(row.match_score);
     if (matchFilter === "high") return n >= 55;
     if (matchFilter === "mid") return n >= 40 && n < 55;
     if (matchFilter === "low") return n < 40;
@@ -210,7 +211,7 @@ export default function PipelineBoard() {
     if (trackFilter !== "all" && trackOf(r) !== trackFilter) return false;
     if (followupOnly && !r.needsFollowup) return false;
     if (sourceFilter !== "all" && r.source !== sourceFilter) return false;
-    if (!matchTest(r.match_score)) return false;
+    if (!matchTest(r)) return false;
     if (q && !`${r.company} ${r.role}`.toLowerCase().includes(q)) return false;
     return true;
   });

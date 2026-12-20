@@ -146,11 +146,11 @@ export async function askAssistant({ mode, question, history }) {
   return body;
 }
 
-export async function analyzePosting({ company, role, postingText, location, source, posting_url, model }) {
+export async function analyzePosting({ company, role, postingText, location, source, posting_url, model, guess }) {
   const res = await fetch(`${API_BASE}/api/packages/analyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ company, role, postingText, location, source, posting_url, model }),
+    body: JSON.stringify({ company, role, postingText, location, source, posting_url, model, guess }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Analysis failed (${res.status})`);
@@ -170,6 +170,13 @@ export async function deleteApplication(id) {
   }
   return res.json();
 }
+
+// "Skip" on a draft: out of the list, but its folder, cost and guess are kept.
+export const skipApplication = (id) => request("POST", `/api/applications/${encodeURIComponent(id)}/skip`);
+
+// The guessing game. body: { score } or { pass: true } for a hidden estimate.
+export const sendGuess = (id, body) => request("PUT", `/api/applications/${encodeURIComponent(id)}/guess`, body);
+export const fetchGame = () => request("GET", "/api/game");
 
 export async function buildPackage(fields) {
   const res = await fetch(`${API_BASE}/api/packages/build`, {
@@ -196,11 +203,11 @@ export async function buildPackage(fields) {
 
 // Re-score a draft's saved posting against today's fact bank — its gap
 // tags were a snapshot from when it was first analyzed.
-export async function reanalyzePackage(folder, model) {
+export async function reanalyzePackage(folder, model, guess) {
   const res = await fetch(`${API_BASE}/api/packages/reanalyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ folder, model }),
+    body: JSON.stringify({ folder, model, guess }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Re-analyze failed (${res.status})`);

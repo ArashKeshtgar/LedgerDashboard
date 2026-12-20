@@ -1408,3 +1408,6 @@ tr.fact-highlight > td {
   border-top: 1px solid var(--border-soft);
 }
 .assistant-input textarea { resize: none; font-size: 0.9rem; }
+
+/* ---- Guessing game ---- */
+.guess-input { width: 92px; border-radius: var(--radius-btn); }

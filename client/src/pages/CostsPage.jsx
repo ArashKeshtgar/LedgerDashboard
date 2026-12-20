@@ -127,6 +127,8 @@ export default function CostsPage() {
                         <td>
                           {p.folder === ASSISTANT_USAGE_FOLDER ? (
                             "✨ AI assistant"
+                          ) : p.folder.startsWith("_skipped/") ? (
+                            <Link to="/game">⛔ {p.company || p.folder} (skipped)</Link>
                           ) : (
                             <Link to={`/applications/${encodeURIComponent(p.folder)}`}>
                               {p.company || p.folder}

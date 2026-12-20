@@ -90,6 +90,7 @@ export default function Navbar() {
             <Link className={linkClass("/pipeline")} to="/pipeline">Pipeline</Link>
             <Link className={linkClass("/stats")} to="/stats">Stats</Link>
             <Link className={linkClass("/funnel")} to="/funnel">Funnel</Link>
+            <Link className={linkClass("/game")} to="/game">Game</Link>
             <Link className={linkClass("/rejections")} to="/rejections">
               Rejected
               {rejected > 0 && <span className="badge rounded-pill ms-1 bg-secondary">{rejected}</span>}

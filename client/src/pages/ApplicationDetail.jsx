@@ -10,6 +10,8 @@ import {
   buildPackage,
   reanalyzePackage,
   deleteApplication,
+  skipApplication,
+  sendGuess,
   fileUrl,
 } from "../api.js";
 import StageTimeline from "../components/StageTimeline.jsx";
@@ -23,6 +25,7 @@ import SaveToPcButton from "../components/SaveToPcButton.jsx";
 import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
+import { GuessInput, GuessResult, guessValue } from "../components/Guess.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
 
@@ -202,6 +205,8 @@ export default function ApplicationDetail() {
   const [showRebuild, setShowRebuild] = useState(false);
   const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
   const [buildModel, setBuildModel] = useAiModel("build");
+  const [guess, setGuess] = useState("");
+  const [guessing, setGuessing] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeResult, setReanalyzeResult] = useState(null);
   const [reanalyzeError, setReanalyzeError] = useState(null);
@@ -222,6 +227,9 @@ export default function ApplicationDetail() {
 
   useEffect(() => {
     setApp(null);
+    setGuess("");
+    setReanalyzeResult(null);
+    setReanalyzeError(null);
     fetchApplication(id).then(setApp).catch((e) => setError(e.message));
   }, [id]);
 
@@ -278,8 +286,8 @@ export default function ApplicationDetail() {
   }
 
   // Discard a draft outright — your own call, no need to go through a build
-  // decision first. Same server action "Skip" uses below, exposed here as
-  // its own explicit step so it's available before you've decided anything.
+  // decision first. Unlike "Skip" below, this keeps nothing: not the cost,
+  // not the guess.
   async function handleDeleteDraft() {
     setDeleteError(null);
     setDeleting(true);
@@ -299,7 +307,7 @@ export default function ApplicationDetail() {
       setDecisionError(null);
       setDeciding("skip");
       try {
-        await deleteApplication(app.id);
+        await skipApplication(app.id);
         navigate("/");
       } catch (e) {
         setDecisionError(e.message);
@@ -345,17 +353,35 @@ export default function ApplicationDetail() {
   // Gap tags are saved once, when the posting is first analyzed — evidence
   // added to the fact bank later doesn't reach them until this re-scores it.
   async function handleReanalyze() {
+    if (app.canGuess && guess.trim() && guessValue(guess) === null) {
+      setReanalyzeError("Your guess must be a whole number from 0 to 100, or empty.");
+      return;
+    }
     setReanalyzeError(null);
     setReanalyzeResult(null);
     setReanalyzing(true);
     try {
-      const result = await reanalyzePackage(app.folder, analyzeModel);
+      const result = await reanalyzePackage(app.folder, analyzeModel, app.canGuess ? guessValue(guess) : null);
       setApp((a) => ({ ...a, ...result.application, analysis: { ...a.analysis, source: "engine" } }));
       setReanalyzeResult(result);
     } catch (e) {
       setReanalyzeError(e.message);
     } finally {
       setReanalyzing(false);
+    }
+  }
+
+  // Show the nightly estimate: against a guess, or (null) without one.
+  async function handleReveal(score) {
+    setReanalyzeError(null);
+    setGuessing(true);
+    try {
+      const updated = await sendGuess(app.id, score === null ? { pass: true } : { score });
+      setApp((a) => ({ ...a, ...updated }));
+    } catch (e) {
+      setReanalyzeError(e.message);
+    } finally {
+      setGuessing(false);
     }
   }
 
@@ -480,6 +506,8 @@ export default function ApplicationDetail() {
             <span>
               {unscored
                 ? "🕒 Saved without a score — no API credit has been spent on it yet. Analyze it if it looks worth it; building comes after that, also only when you click."
+                : app.scoreHidden
+                ? "🎯 This posting has an estimated score, hidden until you guess it. Type your score, then reveal the estimate (free) or Analyze for the exact one."
                 : estimated && !packageBuilt
                 ? `🌙 ${app.match_score}% is the nightly search's estimate (no API credit spent). You can build from it, or click Analyze first for the engine's exact score.`
                 : packageBuilt
@@ -487,11 +515,28 @@ export default function ApplicationDetail() {
                 : "📝 This package hasn't been sent yet — it won't show up on the Pipeline or count in Stats until you decide. Nothing gets built until you say so."}
             </span>
             <div className="d-flex flex-wrap align-items-center gap-2">
+              {app.canGuess && (
+                <GuessInput value={guess} onChange={setGuess} disabled={reanalyzing || guessing}
+                  onEnter={app.scoreHidden && guessValue(guess) !== null ? () => handleReveal(guessValue(guess)) : undefined} />
+              )}
+              {app.scoreHidden && (
+                <>
+                  <button type="button" className="btn btn-sm btn-primary"
+                    disabled={reanalyzing || guessing || guessValue(guess) === null}
+                    onClick={() => handleReveal(guessValue(guess))}>
+                    🎯 Guess &amp; reveal
+                  </button>
+                  <button type="button" className="btn btn-sm btn-outline-secondary"
+                    disabled={reanalyzing || guessing} onClick={() => handleReveal(null)}>
+                    Show without guessing
+                  </button>
+                </>
+              )}
               <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={reanalyzing} />
               <button
                 type="button"
                 className={`btn btn-sm ${unscored ? "btn-primary" : "btn-outline-primary"}`}
-                disabled={reanalyzing || deleting || !!deciding}
+                disabled={reanalyzing || guessing || deleting || !!deciding}
                 title="Score this posting against today's fact bank (one Claude call — uses API credit)"
                 onClick={handleReanalyze}
               >
@@ -771,7 +816,10 @@ export default function ApplicationDetail() {
               </h4>
               <div className="text-muted">{app.role}</div>
             </div>
-            <span className="badge bg-dark fs-6">{app.match_score}% match</span>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <GuessResult guess={app.guess} />
+              <span className="badge bg-dark fs-6">{app.scoreHidden ? "🎯 ? match" : `${app.match_score}% match`}</span>
+            </div>
           </div>
 
           <hr />
@@ -786,7 +834,7 @@ export default function ApplicationDetail() {
             <Field label="Date seen" value={app.date_seen} />
             <Field label="Date posted" value={app.date_posted} />
             <Field label="Variant" value={app.variant} />
-            <Field label="Gap tags" value={app.gap_tags} />
+            <Field label="Gap tags" value={app.scoreHidden ? "" : app.gap_tags} />
             {["last_contact", "next_action", "outcome"].map((field) => (
               <EditableField
                 key={field}
@@ -820,7 +868,8 @@ export default function ApplicationDetail() {
           <div className="mt-3 pt-3 border-top">
             <EditableField
               label="Notes"
-              value={app.notes}
+              // The nightly search writes its own "n/10" into the notes.
+              value={app.scoreHidden ? String(app.notes || "").replace(/\d+\s*\/\s*10\b/g, "?/10") : app.notes}
               editing={editingField === "notes"}
               draft={draftValue}
               onEdit={() => startEdit("notes")}

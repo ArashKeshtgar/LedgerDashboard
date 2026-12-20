@@ -75,11 +75,22 @@ export function summarize(calls) {
   return { usd: round(calls.reduce((n, c) => n + (c.usd || 0), 0)), calls: calls.length, byKind };
 }
 
+// Every folder that can hold a usage log: the applications, the assistant's,
+// and the postings turned down with Skip ("_skipped/<name>", see skipped.js),
+// which were paid for all the same.
+function usageFolders(applicationsDir) {
+  const dirs = (dir) => (existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+    : []);
+  return [
+    ...dirs(applicationsDir).filter((d) => d !== "_skipped"),
+    ...dirs(path.join(applicationsDir, "_skipped")).map((d) => `_skipped/${d}`),
+  ];
+}
+
 // month: "YYYY-MM" (UTC, same as the stored timestamps).
 export function monthUsage(applicationsDir, month) {
-  const folders = existsSync(applicationsDir)
-    ? readdirSync(applicationsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
-    : [];
+  const folders = usageFolders(applicationsDir);
   const perFolder = [];
   for (const folder of folders) {
     const calls = readUsage(path.join(applicationsDir, folder)).filter((c) => (c.at || "").startsWith(month));
@@ -100,9 +111,7 @@ export function monthUsage(applicationsDir, month) {
 // Applications page's day cards. Only the time, kind and price leave the
 // server; the client buckets by its own local day, since `at` is UTC.
 export function usageCalls(applicationsDir, since) {
-  const folders = existsSync(applicationsDir)
-    ? readdirSync(applicationsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
-    : [];
+  const folders = usageFolders(applicationsDir);
   const out = [];
   for (const folder of folders) {
     for (const c of readUsage(path.join(applicationsDir, folder))) {

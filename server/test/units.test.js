@@ -624,24 +624,3 @@ describe("package input from the build call", () => {
     ]);
   });
 });
-
-describe("guessing game", () => {
-  it("pays coins by distance and ranks by who scored the calls higher", async () => {
-    const { coinsFor, gameSummary, rankingAccuracy } = await import("../src/guess.js");
-    expect([0, 3, 4, 6, 7, 10, 11].map((d) => coinsFor(60, 60 + d))).toEqual([10, 10, 5, 5, 2, 2, 0]);
-    expect(rankingAccuracy([80], [70, 80, 90])).toBe(0.5);
-    expect(rankingAccuracy([], [70])).toBeNull();
-
-    const row = (i, called, me, ai) => ({
-      folder: `f${i}`, date: "2026-09-01", stage: called ? "recruiter_screen" : "rejected", isTerminal: !called,
-      stageHistory: [{ stage: "applied", date: "2026-09-01" }, { stage: called ? "recruiter_screen" : "rejected", date: "2026-09-05" }],
-      guess: { score: me, ai_score: ai, coins: coinsFor(me, ai) },
-    });
-    const no = [row(1, false, 50, 80), row(2, false, 55, 80)];
-    const few = gameSummary([...no, ...[3, 4].map((i) => row(i, true, 70, 80))], new Date("2026-12-01"));
-    expect(few.truth).toMatchObject({ calls: 2, noCalls: 2, me: { call: 70, accuracy: null } }); // too few calls to judge
-    const enough = gameSummary([...no, ...[3, 4, 5, 6, 7].map((i) => row(i, true, 70, 80))], new Date("2026-12-01"));
-    expect(enough.truth.me.accuracy).toBe(1);
-    expect(enough.truth.ai.accuracy).toBe(0.5);
-  });
-});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchGame } from "../api.js";
+import { fetchGame, saveWinLine } from "../api.js";
+import { BetChip } from "../components/Bet.jsx";
 import { usd } from "../costs.js";
 
 function Stat({ label, value, note }) {
@@ -13,88 +14,146 @@ function Stat({ label, value, note }) {
   );
 }
 
-const pct = (n) => (n === null ? "—" : `${Math.round(n * 100)}%`);
-
-function verdict({ me, ai, calls, callsNeeded }) {
-  if (me.accuracy === null || ai.accuracy === null) {
-    return `Too early to say who judges better: ${calls} of at least ${callsNeeded} calls so far.`;
-  }
-  if (me.accuracy === ai.accuracy) return "Level so far: you and the AI rank the postings equally well.";
-  return me.accuracy > ai.accuracy
-    ? "You are ahead: the postings that called you back ranked higher in your guesses than in the AI's."
-    : "The AI is ahead: the postings that called you back ranked higher in its scores than in your guesses.";
-}
+const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : "—");
 
 export default function GamePage() {
   const [game, setGame] = useState(null);
   const [error, setError] = useState(null);
+  const [line, setLine] = useState("");
+  const [saving, setSaving] = useState(false);
 
+  const show = (g) => {
+    setGame(g);
+    setLine(String(g.line));
+  };
   useEffect(() => {
-    fetchGame().then(setGame).catch((e) => setError(e.message));
+    fetchGame().then(show).catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <div className="alert alert-danger">{error}</div>;
-  if (!game) return <div className="text-muted">Loading…</div>;
-  const { truth, skipped, nightly } = game;
+  async function changeLine(value) {
+    setError(null);
+    setSaving(true);
+    try {
+      show(await saveWinLine(Number(value)));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!game) return error ? <div className="alert alert-danger">{error}</div> : <div className="text-muted">Loading…</div>;
+  const { nightly } = game;
 
   return (
     <div>
-      <h4 className="mb-0">🎯 Me vs AI</h4>
+      <h4 className="mb-0">🎲 The Analyze bet</h4>
       <div className="text-muted small mb-3">
-        Guess a posting's match score before you see the AI's. Within 3 points earns 10 coins, within 6 earns 5, within
-        10 earns 2.
+        The nightly score is free. Clicking Analyze costs money: you win if the exact score reaches your line, and the
+        money is burned if it doesn't.
       </div>
+      {error && <div className="alert alert-danger py-2">{error}</div>}
 
       <div className="card mb-4">
         <div className="card-body">
           <div className="row g-3">
-            <Stat label="Coins" value={`🪙 ${game.coins}`} note={skipped.coins ? `${skipped.coins} from skipped postings` : null} />
-            <Stat label="Guesses" value={game.guesses} note={game.waiting ? `${game.waiting} waiting for you` : null} />
-            <Stat label="Your average / AI's" value={`${game.averageMe ?? "—"} / ${game.averageAi ?? "—"}`} />
-            <Stat
-              label="Usual distance"
-              value={game.averageDistance}
-              note={game.guesses ? `AI higher ${game.aiHigher}×, you higher ${game.meHigher}×` : null}
-            />
+            <Stat label="Won / lost" value={`${game.wins} / ${game.losses}`} note={`${pct(game.wins, game.bets)} of ${game.bets} bets won`} />
+            <Stat label="Winning streak" value={`🔥 ${game.streak}`} note={`best: ${game.bestStreak}`} />
+            <Stat label="Spent on Analyze" value={usd(game.spent)} note={game.unpriced ? `${game.unpriced} older bets have no recorded cost` : null} />
+            <Stat label="Burned on lost bets" value={usd(game.burned)} note={`${pct(game.burned, game.spent)} of the money`} />
           </div>
         </div>
       </div>
 
       <div className="card mb-4">
-        <div className="card-header">Who is right? — against what really happened</div>
+        <div className="card-header">Your win line</div>
         <div className="card-body">
-          <p>{verdict(truth)}</p>
+          <form
+            className="d-flex flex-wrap align-items-center gap-2 mb-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              changeLine(line);
+            }}
+          >
+            <label htmlFor="win-line">I win at</label>
+            <input
+              id="win-line" type="number" className="form-control form-control-sm win-line-input"
+              min={game.minLine} max={game.maxLine} step="1" required
+              value={line} onChange={(e) => setLine(e.target.value)} disabled={saving}
+            />
+            <span>or higher</span>
+            <button type="submit" className="btn btn-sm btn-primary" disabled={saving || Number(line) === game.line}>Save</button>
+            <span className="text-muted small">From {game.minLine} up. Every past bet is judged again by the new line.</span>
+          </form>
           <div className="table-responsive">
-            <table className="table table-sm mb-2">
+            <table className="table table-sm mb-0">
               <thead>
                 <tr>
-                  <th />
-                  <th className="text-end">Average score, got a call ({truth.calls})</th>
-                  <th className="text-end">Average score, no call ({truth.noCalls})</th>
-                  <th className="text-end">Ranks a call above a no</th>
+                  <th>If the line were</th>
+                  <th className="text-end">Won</th>
+                  <th className="text-end">Lost</th>
+                  <th className="text-end">Win rate</th>
+                  <th className="text-end">Burned</th>
                 </tr>
               </thead>
               <tbody>
-                {[["You", truth.me], ["AI", truth.ai]].map(([name, s]) => (
-                  <tr key={name}>
-                    <td>{name}</td>
-                    <td className="text-end">{s.call ?? "—"}</td>
-                    <td className="text-end">{s.noCall ?? "—"}</td>
-                    <td className="text-end">{pct(s.accuracy)}</td>
+                {game.byLine.map((l) => (
+                  <tr key={l.line} className={l.line === game.line ? "table-primary" : ""}>
+                    <td>{l.line}+{l.line === game.line && " (yours)"}</td>
+                    <td className="text-end">{l.wins}</td>
+                    <td className="text-end">{l.losses}</td>
+                    <td className="text-end">{pct(l.wins, game.bets)}</td>
+                    <td className="text-end">{usd(l.burned)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="text-muted small">
-            Only applications you guessed that have an answer: a call, a rejection, or 21 days of silence. 50% would be
-            a coin flip.
+          <div className="text-muted small mt-2">
+            Postings skipped before 20 December 2026 were deleted with their cost, so older losses are missing here.
           </div>
         </div>
       </div>
 
       <div className="card mb-4">
-        <div className="card-header">🌙 How good is the nightly estimate? — against Analyze</div>
+        <div className="card-header">Latest bets</div>
+        {game.recent.length === 0 ? (
+          <div className="card-body text-muted">No bets yet. Open a draft and click Analyze.</div>
+        ) : (
+          <div className="table-responsive">
+            <table className="table table-sm mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th>Posting</th>
+                  <th className="text-end">Nightly</th>
+                  <th className="text-end">Analyze</th>
+                  <th className="text-end">Cost</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {game.recent.map((b, i) => (
+                  <tr key={b.folder || `skipped-${i}`}>
+                    <td>
+                      {b.folder ? <Link to={`/applications/${encodeURIComponent(b.folder)}`}>{b.company}</Link> : b.company}
+                      <div className="small text-muted">
+                        {b.role} · {String(b.at).slice(0, 10)}{b.skipped && " · ⛔ skipped"}
+                      </div>
+                    </td>
+                    <td className="text-end">{b.estimate ?? "—"}</td>
+                    <td className="text-end">{b.score}</td>
+                    <td className="text-end">{b.usd === null ? "—" : usd(b.usd)}</td>
+                    <td><BetChip bet={b} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-header">🌙 How good is the nightly score? — against Analyze</div>
         <div className="card-body">
           {nightly.count === 0 ? (
             <span className="text-muted">Analyze a nightly draft, and its estimate is compared with the exact score here.</span>
@@ -109,85 +168,12 @@ export default function GamePage() {
               />
               <Stat
                 label="Within 10 points"
-                value={pct(nightly.within10 / nightly.count)}
-                note={`within 5: ${pct(nightly.within5 / nightly.count)}`}
+                value={pct(nightly.within10, nightly.count)}
+                note={`within 5: ${pct(nightly.within5, nightly.count)}`}
               />
             </div>
           )}
         </div>
-      </div>
-
-      <div className="card mb-4">
-        <div className="card-header">Latest guesses</div>
-        {game.recent.length === 0 ? (
-          <div className="card-body text-muted">No guesses yet. Open a draft and type your score before analyzing it.</div>
-        ) : (
-          <div className="table-responsive">
-            <table className="table table-sm mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th>Posting</th>
-                  <th className="text-end">You</th>
-                  <th className="text-end">AI</th>
-                  <th className="text-end">Coins</th>
-                </tr>
-              </thead>
-              <tbody>
-                {game.recent.map((g) => (
-                  <tr key={g.folder}>
-                    <td>
-                      <Link to={`/applications/${encodeURIComponent(g.folder)}`}>{g.company}</Link>
-                      <div className="small text-muted">{g.role} · {g.date}</div>
-                    </td>
-                    <td className="text-end">{g.score}</td>
-                    <td className="text-end">{g.ai_score}</td>
-                    <td className="text-end">{g.coins ? `+${g.coins}` : "0"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div className="card">
-        <div className="card-header d-flex justify-content-between">
-          <span>⛔ Skipped postings ({skipped.count})</span>
-          <span className="fw-semibold">{usd(skipped.usd)} of Claude calls</span>
-        </div>
-        {skipped.count === 0 ? (
-          <div className="card-body text-muted">
-            Nothing skipped yet. A posting you Skip leaves the list, but its cost and your guess are kept here.
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="table table-sm mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th>Posting</th>
-                  <th className="text-end">You</th>
-                  <th className="text-end">AI</th>
-                  <th className="text-end">Cost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {skipped.list.map((s) => (
-                  <tr key={s.name}>
-                    <td>
-                      {/^https?:\/\//.test(s.posting_url) ? (
-                        <a href={s.posting_url} target="_blank" rel="noreferrer">{s.company}</a>
-                      ) : s.company}
-                      <div className="small text-muted">{s.role} · skipped {new Date(s.skipped_at).toLocaleDateString()}</div>
-                    </td>
-                    <td className="text-end">{s.guess?.score ?? "—"}</td>
-                    <td className="text-end">{s.match_score || "—"}</td>
-                    <td className="text-end">{usd(s.usd)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );

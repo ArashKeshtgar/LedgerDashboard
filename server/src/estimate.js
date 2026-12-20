@@ -33,9 +33,10 @@ export function saveEstimate(folderPath, { score, analyzed, at, origin = "app" }
   );
 }
 
-// Skipped postings count too: leaving out the weak ones would flatter it.
-export function estimateSummary(applicationsDir) {
-  const pairs = [applicationsDir, path.join(applicationsDir, SKIPPED_DIR)].flatMap((root) =>
+// Every posting with both scores. Skipped ones count too: leaving out the
+// weak ones would flatter the estimate.
+export function listEstimates(applicationsDir) {
+  return [applicationsDir, path.join(applicationsDir, SKIPPED_DIR)].flatMap((root) =>
     existsSync(root)
       ? readdirSync(root, { withFileTypes: true })
           .filter((d) => d.isDirectory() && existsSync(path.join(root, d.name, ESTIMATE_FILE)))
@@ -43,6 +44,10 @@ export function estimateSummary(applicationsDir) {
           .filter((e) => e && Number.isFinite(e.score) && Number.isFinite(e.analyzed))
       : []
   );
+}
+
+export function estimateSummary(applicationsDir) {
+  const pairs = listEstimates(applicationsDir);
   const diffs = pairs.map((e) => e.analyzed - e.score);
   const average = (list) => (list.length ? Math.round((list.reduce((s, v) => s + v, 0) / list.length) * 10) / 10 : null);
   return {

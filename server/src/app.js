@@ -16,7 +16,7 @@ import {
 } from "./rejections.js";
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
-import { attachGuess, gameSummary, GuessError, hideScore, parseGuess, passGuess, saveGuess } from "./guess.js";
+import { BetError, betView, gameSummary, saveWinLine } from "./bets.js";
 import { estimateSummary, saveEstimate, standingEstimate } from "./estimate.js";
 import { listSkipped, SKIPPED_DIR, skipApplication } from "./skipped.js";
 import { passwordMatches, createLoginLimiter, originGuard } from "./security.js";
@@ -108,7 +108,7 @@ export function createApp(cfg, deps = {}) {
   function sendError(res, err) {
     if (err instanceof FileLockedError) return res.status(423).json({ error: err.message });
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
-    if (err instanceof GuessError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof BetError) return res.status(err.status).json({ error: err.message });
     if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
     if (err instanceof ContactValidationError) return res.status(400).json({ error: err.message });
     // A value the database refused (bad date, too long, duplicate, constraint).
@@ -213,7 +213,7 @@ export function createApp(cfg, deps = {}) {
 
   async function withPipeline(rows) {
     const [events, stages] = await Promise.all([store.listEvents(), store.loadStages()]);
-    return attachPipeline(rows, events, stages).map((r) => attachGuess(r, APPLICATIONS_DIR));
+    return attachPipeline(rows, events, stages);
   }
 
   async function withPipelineFor(folder) {
@@ -401,10 +401,6 @@ export function createApp(cfg, deps = {}) {
           gap_tags: tags,
           ...(droppedClosedGaps.length ? { dropped_closed_gaps: droppedClosedGaps } : {}),
         });
-        // The estimate stays off the screens until the user has guessed it.
-        if (Number.isFinite(score) && match_score !== "" && match_score != null) {
-          hideScore(resolveApplicationFolder(APPLICATIONS_DIR, folder));
-        }
       }
       res.status(201).json({ ...(await withPipelineFor(folder)), droppedClosedGaps });
     } catch (err) {
@@ -451,43 +447,24 @@ export function createApp(cfg, deps = {}) {
     }
   });
 
-  // PUT /api/applications/:id/guess - the user's own score for a posting
-  // whose estimate is still hidden: { score } settles it against that
-  // estimate, { pass: true } just shows it.
-  app.put("/api/applications/:id/guess", async (req, res) => {
+  // GET /api/game - the Analyze bets (bets.js) and how good the odds are.
+  const gameView = async () => ({
+    ...gameSummary(APPLICATIONS_DIR, await store.listApplications()),
+    nightly: estimateSummary(APPLICATIONS_DIR),
+  });
+  app.get("/api/game", async (req, res) => {
     try {
-      const folder = req.params.id;
-      const row = (await findLedgerRow(folder)) && (await withPipelineFor(folder));
-      if (!row) return res.status(404).json({ error: "Not found" });
-      const score = parseGuess(req.body?.score);
-      if (score === null && req.body?.pass !== true) throw new GuessError("Send a score, or pass: true");
-      if (!row.scoreHidden) throw new GuessError("There is no hidden score to guess here", 409);
-      const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, folder);
-      if (score === null) passGuess(folderPath);
-      else saveGuess(folderPath, { score, aiScore: row.match_score, aiSource: "nightly-estimate" });
-      res.json(await withPipelineFor(folder));
+      res.json(await gameView());
     } catch (err) {
       sendError(res, err);
     }
   });
 
-  // GET /api/game - coins, the user against the AI, and the skipped postings.
-  app.get("/api/game", async (req, res) => {
+  // PUT /api/game - { line }: the score a bet has to reach to be won.
+  app.put("/api/game", async (req, res) => {
     try {
-      const summary = gameSummary(await withPipeline(await store.listApplications()));
-      const skipped = listSkipped(APPLICATIONS_DIR);
-      const skippedCoins = skipped.reduce((s, x) => s + (x.guess?.coins || 0), 0);
-      res.json({
-        ...summary,
-        nightly: estimateSummary(APPLICATIONS_DIR),
-        coins: summary.coins + skippedCoins,
-        skipped: {
-          count: skipped.length,
-          usd: Math.round(skipped.reduce((s, x) => s + x.usd, 0) * 10000) / 10000,
-          coins: skippedCoins,
-          list: skipped.slice(0, 50),
-        },
-      });
+      saveWinLine(APPLICATIONS_DIR, req.body?.line);
+      res.json(await gameView());
     } catch (err) {
       sendError(res, err);
     }
@@ -578,7 +555,7 @@ export function createApp(cfg, deps = {}) {
 
       const calls = existsSync(folderPath) ? readUsage(folderPath) : [];
       const usage = { ...summarize(calls), list: calls };
-      res.json({ ...row, files, matchReport, interviewQuestions, postingText, analysis, usage });
+      res.json({ ...row, ...betView(APPLICATIONS_DIR, row), files, matchReport, interviewQuestions, postingText, analysis, usage });
     } catch (err) {
       sendError(res, err);
     }
@@ -688,7 +665,7 @@ export function createApp(cfg, deps = {}) {
             const r = rows.get(m.folder);
             return {
               ...m, company: r.company, role: r.role, date: r.date, stage: r.stage,
-              isTerminal: r.isTerminal, match_score: r.scoreHidden ? "" : r.match_score,
+              isTerminal: r.isTerminal, match_score: r.match_score,
             };
           })
       );
@@ -1119,9 +1096,7 @@ export function createApp(cfg, deps = {}) {
       recordUsage(dir, usage);
     };
     try {
-      const snapshot = ledgerSnapshot(
-        (await withPipeline(await store.listApplications())).map((r) => (r.scoreHidden ? { ...r, match_score: "" } : r))
-      );
+      const snapshot = ledgerSnapshot(await withPipeline(await store.listApplications()));
       const { answer, actions, message } = await askAssistant(client, snapshot, input);
       logUsage("assistant", message);
       fileUsage(message);
@@ -1145,8 +1120,7 @@ export function createApp(cfg, deps = {}) {
   // same folder in rather than making a new one, so analyzing a posting twice
   // (or analyzing one already added by hand) can't silently fork into two
   // folders for the same job. Body: { company, role, postingText, location?,
-  // source?, posting_url?, model?, guess? } — guess: the user's own 0-100
-  // score, typed before seeing the AI's (guess.js).
+  // source?, posting_url?, model? }
   app.post("/api/packages/analyze", async (req, res) => {
     try {
       const { company, role, postingText, location, source, posting_url } = req.body || {};
@@ -1155,7 +1129,6 @@ export function createApp(cfg, deps = {}) {
       }
 
       const model = requestedModel(req.body, "analyze");
-      const guess = parseGuess(req.body.guess);
       const duplicate = findCompanyHistory(company);
       const analysis = await analyzePosting(model, company, role, postingText);
 
@@ -1168,18 +1141,13 @@ export function createApp(cfg, deps = {}) {
       writeFileSync(path.join(APPLICATIONS_DIR, folder, "posting.txt"), postingText, "utf-8");
       for (const u of analysis.usages) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), u);
       saveAnalysis(folder, analysis);
-      if (guess !== null) {
-        saveGuess(resolveApplicationFolder(APPLICATIONS_DIR, folder), {
-          score: guess, aiScore: analysis.match_score, aiSource: "engine",
-        });
-      }
       const createdRow = await withPipelineFor(folder);
 
       res.json({
         ...analysis,
         id: createdRow.id,
         folder,
-        guess: createdRow.guess,
+        bet: betView(APPLICATIONS_DIR, createdRow).bet,
         duplicate: duplicate
           ? { display: duplicate.display, applications: duplicate.applications || [] }
           : null,
@@ -1195,12 +1163,11 @@ export function createApp(cfg, deps = {}) {
   // was missing when it went out, which is what Stats correlates with
   // rejections. A variant already set is left alone (the build may rely on
   // it); a draft saved unscored gets its first one here.
-  // Body: { folder, model?, guess? }
+  // Body: { folder, model? }
   app.post("/api/packages/reanalyze", async (req, res) => {
     try {
       const { folder } = req.body || {};
       const model = requestedModel(req.body, "analyze");
-      const guess = parseGuess(req.body?.guess);
       if (!(await findLedgerRow(folder))) {
         return res.status(404).json({ error: `Unknown folder: ${folder}` });
       }
@@ -1209,9 +1176,6 @@ export function createApp(cfg, deps = {}) {
       const row = await withPipelineFor(folder);
       if (row.stage !== "draft") {
         return res.status(409).json({ error: "Only drafts can be re-analyzed — this one was already sent" });
-      }
-      if (guess !== null && !row.canGuess) {
-        throw new GuessError("This score was already shown, so it can't be guessed any more", 409);
       }
       const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, folder);
       const postingPath = path.join(folderPath, "posting.txt");
@@ -1229,15 +1193,11 @@ export function createApp(cfg, deps = {}) {
       });
       saveAnalysis(folder, analysis);
       if (estimate !== null) saveEstimate(folderPath, { score: estimate, analyzed: analysis.match_score });
-      if (guess !== null) {
-        saveGuess(folderPath, { score: guess, aiScore: analysis.match_score, aiSource: "engine" });
-      } else if (row.scoreHidden) {
-        passGuess(folderPath); // the score is on screen now
-      }
+      const updated = await withPipelineFor(folder);
       res.json({
         ...analysis,
-        previous: { match_score: row.scoreHidden ? "" : row.match_score, gap_tags: row.gap_tags },
-        application: await withPipelineFor(folder),
+        previous: { match_score: row.match_score, gap_tags: row.gap_tags },
+        application: { ...updated, ...betView(APPLICATIONS_DIR, updated) },
       });
     } catch (err) {
       sendError(res, err);

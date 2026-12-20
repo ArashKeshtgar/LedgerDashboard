@@ -244,9 +244,8 @@ export default function ApplicationsList() {
       </div>
     );
 
-  // A hidden score (guessing game) only shows under "All": a band would give it away.
-  const matchTest = (row) => {
-    const n = row.scoreHidden ? NaN : Number(row.match_score);
+  const matchTest = (score) => {
+    const n = Number(score);
     if (matchFilter === "high") return n >= 55;
     if (matchFilter === "mid") return n >= 40 && n < 55;
     if (matchFilter === "low") return n < 40;
@@ -262,7 +261,7 @@ export default function ApplicationsList() {
     if (dateFrom && r.date && r.date < dateFrom) return false;
     if (dateTo && r.date && r.date > dateTo) return false;
     if (dayFilter && r.date?.slice(0, 10) !== dayFilter && sentDay(r) !== dayFilter && rejectedDay(r) !== dayFilter) return false;
-    if (!matchTest(r)) return false;
+    if (!matchTest(r.match_score)) return false;
     return (
       !q ||
       r.company?.toLowerCase().includes(q) ||
@@ -532,11 +531,7 @@ export default function ApplicationsList() {
                     </div>
                   </td>
                   <td>
-                    {row.scoreHidden ? (
-                      <span className="chip chip-neutral" title="Open it and guess the score first">🎯 ?</span>
-                    ) : (
-                      <span className={`chip ${matchChipClass(row.match_score)}`}>{row.match_score}%</span>
-                    )}
+                    <span className={`chip ${matchChipClass(row.match_score)}`}>{row.match_score}%</span>
                   </td>
                   <td>
                     <span className={`chip ${stageChipClass(row.stage)}`}>

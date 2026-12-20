@@ -1409,5 +1409,9 @@ tr.fact-highlight > td {
 }
 .assistant-input textarea { resize: none; font-size: 0.9rem; }
 
-/* ---- Guessing game ---- */
-.guess-input { width: 92px; border-radius: var(--radius-btn); }
+/* ---- The Analyze bet ---- */
+.win-line-input { width: 80px; }
+.bet-odds { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.bet-result { border-radius: var(--radius-btn); padding: 8px 12px; margin-top: 8px; }
+.bet-won { background: #d7f2dc; color: #0b4a1c; }
+.bet-lost { background: #fbdedd; color: #6e1512; }

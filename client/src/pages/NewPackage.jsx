@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { analyzePosting, buildPackage, skipApplication } from "../api.js";
 import { TrackBadge } from "../components/TrackBadge.jsx";
 import { trackForVariant } from "../track.js";
-import { GuessInput, GuessResult, guessValue } from "../components/Guess.jsx";
+import { BetResult } from "../components/Bet.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
 
@@ -34,7 +34,6 @@ export default function NewPackage() {
   });
   const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
   const [buildModel, setBuildModel] = useAiModel("build");
-  const [guess, setGuess] = useState("");
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
   const [errorDetails, setErrorDetails] = useState(null);
@@ -47,14 +46,10 @@ export default function NewPackage() {
       setError("Company, role and the posting text are all required.");
       return;
     }
-    if (guess.trim() && guessValue(guess) === null) {
-      setError("Your guess must be a whole number from 0 to 100, or empty.");
-      return;
-    }
     setError(null);
     setStep("analyzing");
     try {
-      const result = await analyzePosting({ ...form, model: analyzeModel, guess: guessValue(guess) });
+      const result = await analyzePosting({ ...form, model: analyzeModel });
       setAnalysis(result);
       setStep("analyzed");
     } catch (err) {
@@ -201,8 +196,6 @@ export default function NewPackage() {
                   {step === "analyzing" ? "Analyzing…" : "Analyze"}
                 </button>
                 <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={step === "analyzing"} />
-                <GuessInput value={guess} onChange={setGuess} disabled={step === "analyzing"} />
-                <span className="small text-muted">Your own score first, for coins (optional)</span>
               </div>
             </form>
           )}
@@ -223,8 +216,8 @@ export default function NewPackage() {
                   base template: {analysis.base_variant}{" "}
                   <TrackBadge track={trackForVariant(analysis.base_variant)} always />
                 </span>
-                <GuessResult guess={analysis.guess} />
               </div>
+              <div className="mb-3"><BetResult bet={analysis.bet} /></div>
 
               <div className="text-muted small mb-3">
                 📝 Already added as a draft — <strong>Skip</strong> takes it off the list, <strong>Apply</strong>{" "}

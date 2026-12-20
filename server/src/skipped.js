@@ -1,11 +1,10 @@
 // A posting turned down with "Skip" leaves the ledger, but its folder is kept
 // under applications/_skipped/ with skip.json (the row as it was): what the
-// analysis cost and what the user guessed still count.
+// analysis cost and how it scored still count (bets.js).
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from "fs";
 import path from "path";
 import { summarize, readUsage } from "./aiUsage.js";
 import { writeFileAtomic } from "./csv.js";
-import { coinsFor, readGuess } from "./guess.js";
 import { resolveApplicationFolder } from "./paths.js";
 
 export const SKIPPED_DIR = "_skipped"; // never a real application: ids start alphanumeric
@@ -51,11 +50,9 @@ export function listSkipped(applicationsDir) {
       } catch {
         return [];
       }
-      const g = readGuess(dir);
       return [{
         name: d.name, skipped_at: row.skipped_at, company: row.company, role: row.role,
         posting_url: row.posting_url, match_score: row.match_score, usd: summarize(readUsage(dir)).usd,
-        guess: g?.status === "guessed" ? { score: g.score, ai_score: g.ai_score, coins: coinsFor(g.score, g.ai_score) } : null,
       }];
     })
     .sort((a, b) => String(b.skipped_at).localeCompare(String(a.skipped_at)));

@@ -88,6 +88,7 @@ export default function Navbar() {
           <div className="navbar-nav app-nav-links ms-xxl-auto">
             <Link className={linkClass("/")} to="/">Applications</Link>
             <Link className={linkClass("/pipeline")} to="/pipeline">Pipeline</Link>
+            <Link className={linkClass("/nightly")} to="/nightly">Nightly</Link>
             <Link className={linkClass("/stats")} to="/stats">Stats</Link>
             <Link className={linkClass("/funnel")} to="/funnel">Funnel</Link>
             <Link className={linkClass("/game")} to="/game">Game</Link>

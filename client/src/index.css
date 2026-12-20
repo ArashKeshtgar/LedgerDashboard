@@ -832,7 +832,6 @@ body {
 .daily-line {
   position: relative;
   overflow: hidden;
-  font-family: "Vazirmatn", Tahoma, sans-serif;
   color: #fff;
   background:
     radial-gradient(circle at 12% 120%, rgba(255, 255, 255, 0.16) 0, transparent 42%),
@@ -846,7 +845,7 @@ body {
 .daily-line::before {
   content: "”";
   position: absolute;
-  left: 18px;
+  right: 18px;
   bottom: -38px;
   font-size: 9rem;
   line-height: 1;
@@ -892,8 +891,9 @@ body {
   margin: 12px 0 0;
   font-size: 1.22rem;
   font-weight: 600;
-  line-height: 1.95;
+  line-height: 1.6;
 }
+.daily-line-text-fa { font-family: "Vazirmatn", Tahoma, sans-serif; line-height: 1.95; }
 .daily-line-by {
   position: relative;
   font-size: 0.82rem;
@@ -916,9 +916,8 @@ body {
   font-weight: 600;
 }
 .daily-line-chip-calm { background: rgba(255, 255, 255, 0.18); color: #fff; }
-.daily-line-collapsed { margin-bottom: 14px; text-align: right; }
+.daily-line-collapsed { margin-bottom: 14px; }
 .daily-line-collapsed button {
-  font-family: "Vazirmatn", Tahoma, sans-serif;
   border: 1px solid #cfe0f6;
   background: #eef5fe;
   color: #1f5fb4;
@@ -929,7 +928,7 @@ body {
 }
 @media (max-width: 576px) {
   .daily-line { padding: 14px 16px 16px; }
-  .daily-line-text { font-size: 1.05rem; line-height: 1.85; }
+  .daily-line-text { font-size: 1.05rem; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .daily-line { animation: none; }

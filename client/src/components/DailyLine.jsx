@@ -4,12 +4,10 @@ import { fetchApplications, fetchMotivation } from "../api.js";
 // One line a day, chosen by date on the server so it doesn't reshuffle
 // on every page load. ‹ › browse the other lines without changing
 // tomorrow's; a small strip under it turns the day's to-dos into numbers.
-// Persian text, so the block is explicitly RTL.
+// Shown in English: each line's `en`, or its original `text` (Persian, so
+// right-to-left) when a line has no English yet.
 
-const PERSIAN_DATE = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-  weekday: "long", day: "numeric", month: "long",
-});
-const faNum = (n) => n.toLocaleString("fa-IR");
+const DATE = new Intl.DateTimeFormat("en-CA", { weekday: "long", day: "numeric", month: "long" });
 
 // Collapsing hides the card for the rest of today only.
 const HIDDEN_KEY = "dailyLineHiddenOn";
@@ -27,6 +25,7 @@ function writeHidden(hidden) {
 function todayCounts(rows) {
   const open = rows.filter((r) => !r.isTerminal);
   return {
+    // next_action is written in Persian by the engine, so these match Persian words.
     awaiting: open.filter((r) => r.stage === "draft" && /منتظر تأیید/.test(r.next_action || "")).length,
     ready: open.filter((r) => r.stage === "draft" && /آماده/.test(r.next_action || "")).length,
     followups: open.filter((r) => r.needsFollowup).length,
@@ -58,46 +57,50 @@ export default function DailyLine() {
 
   if (hidden) {
     return (
-      <div className="daily-line-collapsed" dir="rtl" lang="fa">
-        <button type="button" onClick={toggle}>✨ جمله‌ی امروز</button>
+      <div className="daily-line-collapsed">
+        <button type="button" onClick={toggle}>✨ Line of the day</button>
       </div>
     );
   }
 
   const chips = counts
     ? [
-        counts.awaiting > 0 && `⏳ ${faNum(counts.awaiting)} بسته منتظر تأیید تو`,
-        counts.ready > 0 && `📤 ${faNum(counts.ready)} بسته آماده‌ی ارسال`,
-        counts.followups > 0 && `🔁 ${faNum(counts.followups)} پیگیری سررسیده`,
+        counts.awaiting > 0 && `⏳ ${counts.awaiting} ${counts.awaiting === 1 ? "package waits" : "packages wait"} for your approval`,
+        counts.ready > 0 && `📤 ${counts.ready} ${counts.ready === 1 ? "package" : "packages"} ready to send`,
+        counts.followups > 0 && `🔁 ${counts.followups} ${counts.followups === 1 ? "follow-up" : "follow-ups"} due`,
       ].filter(Boolean)
     : [];
 
   return (
-    <section className="daily-line" dir="rtl" lang="fa" aria-label="جمله‌ی امروز">
+    <section className="daily-line" aria-label="Line of the day">
       <header className="daily-line-head">
-        <span className="daily-line-title">✨ جمله‌ی امروز</span>
-        <span className="daily-line-date">{PERSIAN_DATE.format(new Date())}</span>
+        <span className="daily-line-title">✨ Line of the day</span>
+        <span className="daily-line-date">{DATE.format(new Date())}</span>
         <span className="daily-line-tools">
-          <button type="button" title="جمله‌ی قبلی" onClick={() => setShift((s) => s - 1)}>›</button>
+          <button type="button" title="Previous line" onClick={() => setShift((s) => s - 1)}>‹</button>
           <span className="daily-line-count">
-            {faNum(quote.index + 1)} / {faNum(quote.total)}
+            {quote.index + 1} / {quote.total}
           </span>
-          <button type="button" title="جمله‌ی بعدی" onClick={() => setShift((s) => s + 1)}>‹</button>
+          <button type="button" title="Next line" onClick={() => setShift((s) => s + 1)}>›</button>
           {shift !== 0 && (
-            <button type="button" className="daily-line-today" onClick={() => setShift(0)}>امروز</button>
+            <button type="button" className="daily-line-today" onClick={() => setShift(0)}>Today</button>
           )}
-          <button type="button" title="تا فردا جمعش کن" onClick={toggle}>✕</button>
+          <button type="button" title="Hide until tomorrow" onClick={toggle}>✕</button>
         </span>
       </header>
 
-      <blockquote className="daily-line-text">{quote.text}</blockquote>
-      {quote.mine && <div className="daily-line-by">— حرف خودت</div>}
+      {quote.en ? (
+        <blockquote className="daily-line-text" lang="en">{quote.en}</blockquote>
+      ) : (
+        <blockquote className="daily-line-text daily-line-text-fa" dir="rtl" lang="fa">{quote.text}</blockquote>
+      )}
+      {quote.mine && <div className="daily-line-by">— your own words</div>}
 
       {counts && (
         <footer className="daily-line-chips">
           {chips.length > 0
             ? chips.map((c) => <span key={c} className="daily-line-chip">{c}</span>)
-            : <span className="daily-line-chip daily-line-chip-calm">✅ امروز کار عقب‌افتاده‌ای نداری</span>}
+            : <span className="daily-line-chip daily-line-chip-calm">✅ Nothing overdue today</span>}
         </footer>
       )}
     </section>

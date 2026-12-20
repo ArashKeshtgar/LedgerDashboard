@@ -34,7 +34,7 @@ function Gauge({ label, sent, cap, hardCap }) {
       </div>
       {over && (
         <div className="text-danger small mt-1">
-          ⚠️ از سقفِ خودت رد شدی — امروز/این‌هفته بیشتر Connect نفرست.
+          ⚠️ You're over your own limit: don't send more connects today / this week.
         </div>
       )}
     </div>
@@ -98,7 +98,7 @@ function AddRecruiterForm({ onAdded }) {
     setMsg(null);
     try {
       const { added } = await addRecruiter(form);
-      if (added === 0) setMsg("این لینک لینکدین قبلاً در لیست هست.");
+      if (added === 0) setMsg("This LinkedIn profile is already on the list.");
       else {
         setForm(EMPTY_FORM);
         setOpen(false);
@@ -114,7 +114,7 @@ function AddRecruiterForm({ onAdded }) {
   if (!open) {
     return (
       <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setOpen(true)}>
-        ➕ ریکروتر جدید
+        ➕ New recruiter
       </button>
     );
   }
@@ -160,14 +160,14 @@ function TodayCard({ rows, todayIds, queuedConnects, busyId, onDone }) {
   return (
     <div className="card mb-4">
       <div className="card-header d-flex justify-content-between">
-        <span>📅 امروز با کی تماس بگیرم؟ ({items.length})</span>
+        <span>📅 Who to contact today ({items.length})</span>
         {queuedConnects > 0 && (
-          <span className="text-muted small">{queuedConnects} دعوت دیگر در صف روزهای بعد</span>
+          <span className="text-muted small">{queuedConnects} more connects queued for the next days</span>
         )}
       </div>
       {items.length === 0 ? (
         <div className="card-body text-muted small">
-          امروز کاری نمانده. ریکروتر تازه اضافه کن یا به یک آگهی آژانس اپلای کن.
+          Nothing left for today. Add a new recruiter, or apply to an agency posting.
         </div>
       ) : (
         <ul className="list-group list-group-flush">
@@ -183,10 +183,10 @@ function TodayCard({ rows, todayIds, queuedConnects, busyId, onDone }) {
                 </strong>
                 <span className="text-muted small ms-2">{r.company}</span>
                 <div className="small">
-                  {r.next.fa}
+                  {r.next.label}
                   {r.next.tag && <code className="ms-2">{r.next.tag}</code>}
                   {r.next.overdueDays > 0 && (
-                    <span className="badge bg-warning text-dark ms-2">{r.next.overdueDays} روز عقب</span>
+                    <span className="badge bg-warning text-dark ms-2">{r.next.overdueDays} {r.next.overdueDays === 1 ? "day" : "days"} overdue</span>
                   )}
                 </div>
               </div>
@@ -203,7 +203,7 @@ function TodayCard({ rows, todayIds, queuedConnects, busyId, onDone }) {
                   disabled={busyId === r.id}
                   onClick={() => onDone(r, r.next.field)}
                 >
-                  ✓ انجام شد
+                  ✓ Done
                 </button>
               )}
             </li>
@@ -235,7 +235,7 @@ export default function RecruitersBoard() {
 
   const { rows, funnel, daily, weekly, today = [], queuedConnects = 0 } = data;
 
-  // Stamp a stage date with today (never clears) — used by "✓ انجام شد",
+  // Stamp a stage date with today (never clears) — used by "✓ Done",
   // so a repeat follow-up or check-in just moves the date forward.
   async function handleDone(row, field) {
     setBusyId(row.id);
@@ -305,11 +305,11 @@ export default function RecruitersBoard() {
       <div className="row g-4 mb-4">
         <div className="col-lg-6">
           <div className="card h-100">
-            <div className="card-header">ریتم (رعایت سقف لینکدین)</div>
+            <div className="card-header">Pace (staying under LinkedIn's limits)</div>
             <div className="card-body">
-              <Gauge label="امروز" sent={daily.sent} cap={daily.cap} />
+              <Gauge label="Today" sent={daily.sent} cap={daily.cap} />
               <Gauge
-                label="این هفته"
+                label="This week"
                 sent={weekly.sent}
                 cap={weekly.cap}
                 hardCap={weekly.hardCap}
@@ -323,8 +323,8 @@ export default function RecruitersBoard() {
             <div className="card-body text-center">
               <div className="fs-1 fw-semibold">{acceptRate}%</div>
               <div className="text-muted small">
-                {funnel.connect_accepted} از {funnel.connect_sent} درخواست ارسالی — انتظار
-                واقع‌بینانه ۲۰–۳۰٪
+                {funnel.connect_accepted} of {funnel.connect_sent} connects sent were accepted. A realistic
+                rate is 20–30%.
               </div>
             </div>
           </div>
@@ -332,11 +332,11 @@ export default function RecruitersBoard() {
       </div>
 
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="text-muted mb-0">لیست هدف ({visible.length})</h6>
+        <h6 className="text-muted mb-0">Target list ({visible.length})</h6>
         <input
           className="form-control"
           style={{ maxWidth: 260 }}
-          placeholder="جست‌وجو..."
+          placeholder="Search…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -344,19 +344,19 @@ export default function RecruitersBoard() {
 
       {visible.length === 0 ? (
         <div className="text-muted small">
-          لیست خالی است. یا با اسکریپت <code>recruiter_batch.py</code> (دستور «ریکروتر
-          دسته‌ای») چند نفر اضافه کن، یا با دکمه‌ی «➕ ریکروتر جدید» بالای صفحه.
+          The list is empty. Add people in bulk with <code>recruiter_batch.py</code>, or one at a time with
+          “➕ New recruiter” at the top of the page.
         </div>
       ) : (
         <div className="table-responsive">
           <table className="table align-middle">
             <thead className="table-light">
               <tr>
-                <th>نام</th>
-                <th>شرکت / عنوان</th>
-                <th>وضعیت</th>
-                <th>یادداشت‌ها</th>
-                <th>اقدام</th>
+                <th>Name</th>
+                <th>Company / title</th>
+                <th>Status</th>
+                <th>Notes</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -380,7 +380,7 @@ export default function RecruitersBoard() {
                       <StageBadge stage={r.stage} />
                       {r.next?.due && (
                         <div className="text-muted small mt-1">
-                          {r.next.fa} — {r.next.due}
+                          {r.next.label} — {r.next.due}
                         </div>
                       )}
                     </td>
@@ -393,7 +393,7 @@ export default function RecruitersBoard() {
                           className="btn btn-sm btn-link p-0"
                           onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}
                         >
-                          {expandedId === r.id ? "بستن متن" : "نمایش متن"}
+                          {expandedId === r.id ? "Hide text" : "Show text"}
                         </button>
                       </div>
                     </td>
@@ -438,7 +438,7 @@ export default function RecruitersBoard() {
                     <tr>
                       <td colSpan={5} className="bg-light">
                         <div className="small mb-2">
-                          <strong>Connect note</strong> ({(r.connect_note || "").length} کاراکتر):
+                          <strong>Connect note</strong> ({(r.connect_note || "").length} characters):
                           <div className="border rounded p-2 bg-white mt-1">{r.connect_note}</div>
                         </div>
                         <div className="small">

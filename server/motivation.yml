@@ -1,134 +1,199 @@
-# جمله‌ی روز داشبورد.
-# هر روز یکی از این‌ها نشان داده می‌شود — بر اساس تاریخ، نه تصادفی،
-# پس تا نیمه‌شب همان یکی می‌ماند. برای اضافه کردن، فقط یک آیتم جدید بنویس.
-# اگر جمله حرف خودت است، mine: true بگذار تا با نشان «حرف خودت» بیاید.
+# Dashboard line of the day.
+# One of these shows each day, picked by the date (not at random), so the same
+# one stays until midnight. To add one, just write a new item.
+# `text` is the original (Persian), `en` is what the dashboard shows; a line
+# without `en` is shown in its original language.
+# If the line is your own words, set mine: true so it shows "your own words".
 
 quotes:
   - text: "من اگه تو ده هزارتا آگهی کاری هم یه دونه رو بگیرم، کار رو گرفتم. و باید تمام تلاشم رو بکنم که این کار رو انجام بدم. این حساس‌ترین مقطع زمانی زندگی منه که باید توش موفق بشم."
+    en: "Even if I land just one out of ten thousand job postings, I've got the job. And I have to give everything I've got to make it happen. This is the most critical stretch of my life, and I have to succeed in it."
     mine: true
 
   - text: "رزومه‌ای که فرستاده نشه، صفر درصد شانس داره. هیچ بهینه‌سازی‌ای این عدد رو عوض نمی‌کنه."
+    en: "A résumé that isn't sent has zero chance. No amount of polishing changes that number."
 
   - text: "هر «نه» یه قدم نزدیک‌تره به اون یکی «بله». این ریاضیه، نه شعار."
+    en: "Every 'no' is one step closer to that one 'yes'. That's math, not a slogan."
 
   - text: "کسی که نه ساعت شیفت کار می‌کنه و بعدش دو ساعت کد می‌زنه، انگیزه لازم نداره — اون داره کار رو انجام می‌ده."
+    en: "Someone who works a nine-hour shift and then codes for two hours doesn't need motivation — they're already doing the work."
 
   - text: "لازم نیست امروز کل مسیر رو ببینی. فقط پله‌ی بعدی رو ببین."
+    en: "You don't need to see the whole road today. Just see the next step."
 
   - text: "انگلیسی‌ت قرار نیست بی‌نقص باشه؛ قراره منظورت رو برسونه. این دوتا یکی نیستن."
+    en: "Your English doesn't have to be perfect; it has to get your point across. Those aren't the same thing."
 
   - text: "استمرار از شدت مهم‌تره. یه ساعت هر روز، از هشت ساعت یه‌شنبه جلوتره."
+    en: "Consistency beats intensity. One hour every day beats eight hours on a Sunday."
 
   - text: "مصاحبه‌ی بد هم داده‌ست. یادداشتش کن، یه چیز ازش یاد بگیر، برو بعدی."
+    en: "A bad interview is data too. Write it down, learn one thing from it, move on to the next."
 
   - text: "اون شکافی که امروز اذیتت می‌کنه، شش ماه دیگه یه خط تو رزومه‌ته."
+    en: "The gap that bothers you today is a line on your résumé six months from now."
 
   - text: "تو با نسخه‌ی شش‌ماه‌پیش خودت مقایسه شو، نه با کسی که ده سال جلوتر شروع کرده."
+    en: "Compare yourself with who you were six months ago, not with someone who started ten years ahead."
 
   - text: "کاری که امروز نیمه‌کاره موند، فردا از صفر شروع نمی‌شه. نیمه‌ی دوم رو داری."
+    en: "Work left half-done today doesn't start from zero tomorrow. You already have the first half."
 
   - text: "پروژه‌ی واقعی که ساختی، از هر عنوان شغلی‌ای بیشتر حرف می‌زنه."
+    en: "A real project you built says more than any job title."
 
   - text: "روزهایی که هیچ جوابی نمیاد هم بخشی از فرآینده، نه نشونه‌ی شکست."
+    en: "Days with no replies are part of the process, not a sign of failure."
 
   - text: "چیزی که نمی‌دونی رو تو مصاحبه صادقانه بگو، بعد بگو چطور یادش می‌گیری. این خودش یه جوابه."
+    en: "In an interview, be honest about what you don't know, then say how you'd learn it. That is an answer in itself."
 
   - text: "بیست تا اپلای حساب‌شده از دویست تا اپلای کورکورانه بهتر جواب می‌ده."
+    en: "Twenty well-aimed applications work better than two hundred blind ones."
 
   - text: "امروز خسته‌ای؟ سقف رو بیار پایین، ولی صفر نکن. ده دقیقه هم حساب می‌شه."
+    en: "Tired today? Lower the bar, but don't drop it to zero. Ten minutes counts too."
 
   - text: "کسی که از ایران اومده، از صفر شروع کرده و داره دوباره می‌سازه — سخت‌ترین بخش رو رد کرده."
+    en: "Someone who came from Iran, started from zero and is building again has already done the hardest part."
 
   - text: "هر آگهی که ازش رد شدی، کلیدواژه‌هاش رو بهت داد. رایگان."
+    en: "Every posting that turned you down handed you its keywords. For free."
 
   - text: "آدم‌هایی که الان جای تو نشستن، یه روز دقیقاً همین‌جا بودن که تو الان هستی."
+    en: "The people sitting where you want to be were once exactly where you are now."
 
   - text: "قرار نیست بهترین باشی؛ قراره برای اون یه نقش، مناسب‌ترین باشی."
+    en: "You don't have to be the best; you have to be the best fit for that one role."
 
   - text: "وقتی خسته‌ای تصمیم نگیر که «نمی‌شه». فردا صبح دوباره نگاه کن."
+    en: "Don't decide it's 'impossible' while you're tired. Look again tomorrow morning."
 
   - text: "تو الان داری همون کاری رو می‌کنی که شش ماه دیگه ازش تعریف می‌کنی."
+    en: "Right now you're doing the very thing you'll be telling people about six months from now."
 
   - text: "هر روزی که یه چیز کوچیک ساختی یا فرستادی، اون روز موفق بوده. نتیجه‌ش دیرتر میاد."
+    en: "Any day you built or sent something small was a successful day. The results just arrive later."
 
-  # --- اضافه‌شده ۱۱ مهر ۱۴۰۵ (۲۰۲۶-۱۰-۰۳) ---
+  # --- added 2026-10-03 ---
 
   - text: "هیچ‌کس رزومه‌ی تو رو با دقت تو نمی‌خونه. شش ثانیه وقت داری — خط اول رو قوی کن."
+    en: "Nobody reads your résumé as carefully as you do. You have six seconds — make the first line strong."
 
   - text: "جواب ندادنِ یه شرکت درباره‌ی اون شرکته، نه درباره‌ی ارزش تو."
+    en: "A company not replying says something about that company, not about your worth."
 
   - text: "مهاجرت یعنی یه بار همه‌چیز رو از نو یاد گرفتی. یه بار دیگه هم از پسش برمیای."
+    en: "Immigrating means you've already relearned everything once. You can do it again."
 
   - text: "امروز فقط یه کار: یه درخواست خوب، یا یه پیگیری، یا یه پیام به یه آدم واقعی. کافیه."
+    en: "Just one thing today: one good application, or one follow-up, or one message to a real person. That's enough."
 
   - text: "کسی که استخدامت می‌کنه دنبال آدم بی‌نقص نیست؛ دنبال کسیه که مشکلش رو حل کنه."
+    en: "Whoever hires you isn't looking for someone flawless; they're looking for someone who solves their problem."
 
   - text: "مهارتی که داری واقعیه، حتی اگه هنوز کسی تو این کشور ندیدتش."
+    en: "The skills you have are real, even if no one in this country has seen them yet."
 
   - text: "یه پیام کوتاه به یه آدم واقعی، گاهی از ده تا اپلای آنلاین بیشتر کار می‌کنه."
+    en: "One short message to a real person sometimes works better than ten online applications."
 
   - text: "ترس از رد شدن طبیعیه. فقط نذار پشت فرمون بشینه."
+    en: "Fear of rejection is natural. Just don't let it take the wheel."
 
   - text: "هر مصاحبه تمرینِ مصاحبه‌ی بعدیه. هیچ‌کدومش هدر نمی‌ره."
+    en: "Every interview is practice for the next one. None of them goes to waste."
 
   - text: "امروز لازم نیست حالت خوب باشه که کار خوبی بکنی."
+    en: "You don't need to feel good today to do good work."
 
   - text: "تجربه‌ی سال‌ها کار با سیستم‌های واقعی رو هیچ دوره‌ی آموزشی‌ای نمی‌تونه بفروشه. تو داریش."
+    en: "No course can sell years of experience with real systems. You have it."
 
   - text: "عدد درخواست‌ها رو بشمار، نه عدد جواب‌ها رو. اولی دست توئه."
+    en: "Count your applications, not your replies. The first one is in your hands."
 
   - text: "یه روز این داشبورد رو باز می‌کنی و ستون «پیشنهاد کاری» دیگه خالی نیست."
+    en: "One day you'll open this dashboard and the 'Job offer' column won't be empty anymore."
 
   - text: "پیگیری کردن مزاحمت نیست؛ نشونه‌ی جدی بودنه."
+    en: "Following up isn't being a nuisance; it shows you're serious."
 
   - text: "کار امروزت رو کوچیک‌تر کن تا انجام بشه، نه بزرگ‌تر تا عقب بیفته."
+    en: "Make today's task smaller so it gets done, not bigger so it falls behind."
 
   - text: "هر بار که با لهجه حرف زدی و منظورت رو رسوندی، یه بار برنده شدی."
+    en: "Every time you spoke with an accent and still got your point across, you won."
 
   - text: "بازار کار سرد و گرم داره. تو فقط باید وقتی گرم شد، آماده باشی."
+    en: "The job market runs hot and cold. You just need to be ready when it warms up."
 
   - text: "رزومه‌ی خوب نوشتن یه مهارته، نه یه استعداد. داری هر روز بهترش می‌کنی."
+    en: "Writing a good résumé is a skill, not a talent. You're getting better at it every day."
 
   - text: "خستگی امروز یعنی دیروز کار کردی. استراحت کن، ولی برگرد."
+    en: "Today's tiredness means you worked yesterday. Rest, but come back."
 
   - text: "بزرگ‌ترین ریسک، ادامه ندادنه. بقیه‌ش قابل درست کردنه."
+    en: "The biggest risk is not continuing. Everything else can be fixed."
 
   - text: "هر «متأسفانه» که تو ایمیلت میاد، یه گزینه رو از لیست خط زده و لیست رو کوتاه‌تر کرده."
+    en: "Every 'unfortunately' in your inbox crosses one option off the list and makes the list shorter."
 
   - text: "کسی که یه سیستم کامل رو خودش ساخته و بالا آورده، تازه‌کار نیست."
+    en: "Someone who built a whole system and brought it up on their own is not a beginner."
 
   - text: "نتیجه‌ها با تأخیر میان. کاری که امروز می‌کنی، جوابش شاید سه هفته‌ی دیگه برسه."
+    en: "Results arrive late. What you do today might only pay off three weeks from now."
 
   - text: "یه قدم کوچیک که برداشته شده، از یه نقشه‌ی بزرگ که تو ذهن مونده بیشتر می‌ارزه."
+    en: "One small step actually taken is worth more than a big plan that stays in your head."
 
   - text: "تو مصاحبه لازم نیست همه‌چیز رو بدونی؛ لازمه نشون بدی چطور فکر می‌کنی."
+    en: "In an interview you don't need to know everything; you need to show how you think."
 
   - text: "خانواده‌ت پشتته. این تیمه، نه یه مسابقه‌ی تک‌نفره."
+    en: "Your family has your back. This is a team, not a solo race."
 
   - text: "امروز یه چیز جدید یاد بگیر، حتی اگه فقط یه کلمه‌ی انگلیسی باشه."
+    en: "Learn one new thing today, even if it's just one English word."
 
   - text: "شغل اول اینجا شاید شغل آخرت نباشه. فقط درِ ورودیه."
+    en: "Your first job here may not be your last. It's just the way in."
 
   - text: "اگه یه آگهی هفتاد درصد بهت می‌خوره، اپلای کن. بقیه‌ی آدم‌ها هم صد درصد نیستن."
+    en: "If a posting fits you seventy percent, apply. The other candidates aren't a hundred percent either."
 
   - text: "شرایط سخت آدم رو نمی‌سازه؛ کاری که تو شرایط سخت می‌کنی آدم رو می‌سازه."
+    en: "Hard times don't make a person; what you do in hard times does."
 
   - text: "از کاری که دیروز کردی یه خط بنویس. وقتی جمعشون کنی، می‌بینی چقدر جلو اومدی."
+    en: "Write one line about what you did yesterday. When you add them up, you'll see how far you've come."
 
   - text: "صبوری یعنی ادامه دادن وقتی نتیجه هنوز پیدا نیست."
+    en: "Patience means keeping going while the result still can't be seen."
 
   - text: "یه روز بد، یه هفته‌ی بد نیست. یه هفته‌ی بد، یه سال بد نیست."
+    en: "A bad day isn't a bad week. A bad week isn't a bad year."
 
   - text: "هر بار که یه چیزی رو ساختی و کار کرد، یه مدرک دیگه داری که می‌تونی."
+    en: "Every time you built something and it worked, you got one more proof that you can."
 
   - text: "اعتمادبه‌نفس از کار کردن میاد، نه از منتظر موندنِ اعتمادبه‌نفس."
+    en: "Confidence comes from doing the work, not from waiting for confidence."
 
   - text: "کسی که دنبال کار می‌گرده و هم‌زمان پروژه می‌سازه، داره دو برابر جلو می‌ره."
+    en: "Someone who's job hunting and building projects at the same time is moving twice as fast."
 
   - text: "امروز به خودت همون‌قدر مهربون باش که به یه دوست تو همین موقعیت می‌بودی."
+    en: "Be as kind to yourself today as you'd be to a friend in the same spot."
 
   - text: "هیچ آگهی‌ای آخرین آگهی دنیا نیست. فردا آگهی‌های جدید میان."
+    en: "No posting is the last posting in the world. New ones come out tomorrow."
 
   - text: "مسیرت صاف نبوده، ولی هر پیچش یه چیزی بهت یاد داده که بقیه ندارن."
+    en: "Your path hasn't been straight, but every turn taught you something others don't have."
 
   - text: "جمله‌ی امروز رو خوندی؟ خوبه. حالا برو یه کار رو تموم کن."
+    en: "Read today's line? Good. Now go finish one task."

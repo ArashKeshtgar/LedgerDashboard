@@ -14,6 +14,7 @@ import { buildFunnel } from "./funnel.js";
 import {
   groupRejections, isReviewed, postingKey, readRejections, readReviewed, REVIEWED_FILE, weeklyTrend,
 } from "./rejections.js";
+import { isNightlyDate, nightlyRuns, nightlyTotals, readNightlyReport } from "./nightly.js";
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
 import { bankView, checkBank, guessFor, guessSummary, payoutFor, prizeFor, readGuess, settleBet } from "./bank.js";
@@ -641,6 +642,30 @@ export function createApp(cfg, deps = {}) {
   // unreviewed postings (for the navbar badge).
   const DAILY_DIR = path.join(ENGINE_DIR, "daily");
   const rejectionGroups = () => groupRejections(readRejections(DAILY_DIR, { days: 90 }));
+
+  // GET /api/nightly?days=30 - one entry per day: did the nightly search run,
+  // what it saved (rows whose notes carry 🌙), its summary file if any.
+  app.get("/api/nightly", async (req, res) => {
+    try {
+      const days = Math.min(120, Math.max(7, Number(req.query.days) || 30));
+      const runs = nightlyRuns(DAILY_DIR, await withPipeline(await store.listApplications()), { days });
+      res.json({ runs, totals: nightlyTotals(runs) });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // GET /api/nightly/:date/report - that night's report as written (Markdown).
+  app.get("/api/nightly/:date/report", (req, res) => {
+    try {
+      if (!isNightlyDate(req.params.date)) return res.status(400).json({ error: "Bad date" });
+      const markdown = readNightlyReport(DAILY_DIR, req.params.date);
+      if (markdown === null) return res.status(404).json({ error: "No report for that day" });
+      res.json({ date: req.params.date, markdown });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
 
   app.get("/api/rejections", async (req, res) => {
     try {

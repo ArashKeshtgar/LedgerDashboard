@@ -16,7 +16,7 @@ export const STEPS = {
   connect: { label: "Send LinkedIn connect — no note", fa: "دعوت لینکدین بفرست — بدون یادداشت", tag: "", field: "connect_sent" },
   wait_accept: { label: "Waiting for accept", fa: "منتظر قبول دعوت", tag: "", field: "" },
   stale: { label: "Connect not accepted — email or apply to their posting", fa: "دعوت را قبول نکرد — به آگهی‌شان اپلای کن یا ایمیل بزن", tag: "#R:rules.target", field: "" },
-  first_message: { label: "Send first message", fa: "دعوت را قبول کرد — پیام اول را بفرست", tag: "#R:msg.cold", field: "followup_sent" },
+  first_message: { label: "Accepted — send the first message", fa: "دعوت را قبول کرد — پیام اول را بفرست", tag: "#R:msg.cold", field: "followup_sent" },
   followup: { label: "Follow up (no reply in 7 days)", fa: "پیگیری — ۷ روز جواب نداده", tag: "#R:msg.followup", field: "followup_sent" },
   checkin: { label: "Monthly check-in", fa: "سر زدن ماهانه", tag: "#R:msg.checkin", field: "followup_sent" },
 };

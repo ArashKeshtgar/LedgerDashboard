@@ -23,6 +23,7 @@ import RejectionsPage from "./pages/RejectionsPage.jsx";
 import EvalPage from "./pages/EvalPage.jsx";
 import GamePage from "./pages/GamePage.jsx";
 import InterviewsPage from "./pages/InterviewsPage.jsx";
+import NightlyPage from "./pages/NightlyPage.jsx";
 
 export default function App() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="/packages/new" element={<NewPackage />} />
                 <Route path="/applications/:id" element={<ApplicationDetail />} />
                 <Route path="/pipeline" element={<PipelineBoard />} />
+                <Route path="/nightly" element={<NightlyPage />} />
                 <Route path="/stats" element={<StatsPage />} />
                 <Route path="/funnel" element={<FunnelPage />} />
                 <Route path="/game" element={<GamePage />} />

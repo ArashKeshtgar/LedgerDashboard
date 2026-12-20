@@ -302,3 +302,16 @@ export const reviewRejections = (keys, reviewed = true) =>
   request("POST", "/api/rejections/review", { keys, reviewed });
 
 export const fetchInterviews = () => request("GET", "/api/interviews");
+
+export async function fetchNightly(days = 30) {
+  const res = await fetch(`${API_BASE}/api/nightly?days=${days}`);
+  if (!res.ok) throw new Error(`Failed to load nightly runs (${res.status})`);
+  return res.json();
+}
+
+export async function fetchNightlyReport(date) {
+  const res = await fetch(`${API_BASE}/api/nightly/${encodeURIComponent(date)}/report`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Failed to load the report (${res.status})`);
+  return res.json();
+}

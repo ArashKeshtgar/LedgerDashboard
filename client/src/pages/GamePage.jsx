@@ -35,7 +35,7 @@ export default function GamePage() {
 
   if (error) return <div className="alert alert-danger">{error}</div>;
   if (!game) return <div className="text-muted">Loading…</div>;
-  const { truth, skipped } = game;
+  const { truth, skipped, nightly } = game;
 
   return (
     <div>
@@ -90,6 +90,30 @@ export default function GamePage() {
             Only applications you guessed that have an answer: a call, a rejection, or 21 days of silence. 50% would be
             a coin flip.
           </div>
+        </div>
+      </div>
+
+      <div className="card mb-4">
+        <div className="card-header">🌙 How good is the nightly estimate? — against Analyze</div>
+        <div className="card-body">
+          {nightly.count === 0 ? (
+            <span className="text-muted">Analyze a nightly draft, and its estimate is compared with the exact score here.</span>
+          ) : (
+            <div className="row g-3">
+              <Stat label="Compared" value={nightly.count} note="postings with both scores" />
+              <Stat label="Nightly / Analyze average" value={`${nightly.averageNightly} / ${nightly.averageAnalyze}`} />
+              <Stat
+                label="Usual distance"
+                value={nightly.averageDistance}
+                note={`Analyze higher ${nightly.analyzeHigher}×, nightly higher ${nightly.nightlyHigher}×`}
+              />
+              <Stat
+                label="Within 10 points"
+                value={pct(nightly.within10 / nightly.count)}
+                note={`within 5: ${pct(nightly.within5 / nightly.count)}`}
+              />
+            </div>
+          )}
         </div>
       </div>
 

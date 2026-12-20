@@ -57,9 +57,9 @@ function writeGuess(folderPath, guess) {
 
 export const hideScore = (folderPath) => writeGuess(folderPath, { status: "waiting" });
 export const passGuess = (folderPath) => writeGuess(folderPath, { status: "passed", at: new Date().toISOString() });
-export function saveGuess(folderPath, { score, aiScore, aiSource, at, origin = "app" }) {
+export function saveGuess(folderPath, { score, aiScore, aiSource, at }) {
   writeGuess(folderPath, {
-    status: "guessed", score, ai_score: Number(aiScore), ai_source: aiSource, at: at || new Date().toISOString(), origin,
+    status: "guessed", score, ai_score: Number(aiScore), ai_source: aiSource, at: at || new Date().toISOString(),
   });
 }
 
@@ -130,26 +130,4 @@ export function gameSummary(rows, now = new Date()) {
       .slice(0, 20)
       .map((r) => ({ folder: r.folder, company: r.company, role: r.role, date: r.date, stage: r.stage, ...r.guess })),
   };
-}
-
-// Before the game, the user kept their guess as a bare number in Next action
-// (always typed before seeing the AI's score). Moves those into guess.json
-// and empties the field. Safe to run again: a row already moved has no number
-// left. With apply false it only lists what it would do.
-export async function importNextActionGuesses(store, applicationsDir, { apply = false } = {}) {
-  const found = [];
-  for (const row of await store.listApplications()) {
-    const text = String(row.next_action || "").trim();
-    if (!/^\d{1,3}$/.test(text) || Number(text) > 100) continue;
-    if (!hasScore(row) || !isSafeFolderName(row.folder)) continue;
-    const folderPath = path.join(applicationsDir, row.folder);
-    if (readGuess(folderPath)?.status === "guessed") continue;
-    found.push({ folder: row.folder, next_action: row.next_action, match_score: row.match_score });
-    if (!apply) continue;
-    saveGuess(folderPath, {
-      score: Number(text), aiScore: row.match_score, aiSource: "ledger", at: row.date, origin: "next_action",
-    });
-    await store.updateApplication(row.folder, { next_action: "" });
-  }
-  return found;
 }

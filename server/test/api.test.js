@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { FOLDER_A, FOLDER_B, fakeAnthropic, makeDataDir, startApp, testConfig } from "./fixture.js";
-import { importNextActionGuesses } from "../src/guess.js";
+import { importNextActionEstimates } from "../src/estimate.js";
 import { createCsvStore } from "../src/stores/csvStore.js";
 import { createSqlStore } from "../src/stores/sqlStore.js";
 import { migrateCsvToSql } from "../src/stores/migrate.js";
@@ -49,7 +49,6 @@ const ledgerFolders = async () => (await store.listApplications()).map((r) => r.
 
 describe("guessing game", () => {
   const appDir = (f) => path.join(data.engine, "applications", f);
-  const guessFile = (f) => JSON.parse(readFileSync(path.join(appDir(f), "guess.json"), "utf-8"));
   const analysis = (score) => ({
     base_variant: "dotnet_azure", match_score: score, recommendation: "apply",
     reasoning: "Ok.", gaps: [], gap_tags: [],
@@ -130,19 +129,40 @@ describe("guessing game", () => {
     expect((await server.call("POST", "/api/applications/nope/skip")).status).toBe(404);
   });
 
-  it("moves the numbers kept in Next action, once, and leaves other text alone", async () => {
+  it("keeps the nightly estimate beside the Analyze score that replaced it", async () => {
+    server = await start(testConfig(data.root), { anthropic: fakeAnthropic(() => analysis(78)) });
+    const { folder } = await (await server.call("POST", "/api/applications", { body: nightly })).json();
+    const nightlyStats = async () => (await (await server.call("GET", "/api/game")).json()).nightly;
+    expect((await nightlyStats()).count).toBe(0);
+    const again = () => server.call("POST", "/api/packages/reanalyze", { body: { folder } });
+    await again();
+    await again(); // Analyze against Analyze says nothing about the nightly score
+    expect(await nightlyStats()).toEqual({
+      count: 1, averageNightly: 70, averageAnalyze: 78, averageDistance: 8, within5: 0, within10: 1, analyzeHigher: 1, nightlyHigher: 0,
+    });
+    await server.call("POST", `/api/applications/${folder}/skip`);
+    expect((await nightlyStats()).count).toBe(1);
+  });
+
+  it("moves the nightly scores kept in Next action, once, as estimates and not as guesses", async () => {
+    server = await start(testConfig(data.root));
+    const dir = path.join(data.engine, "applications");
+    mkdirSync(appDir(FOLDER_A), { recursive: true });
+    const { folder: unanalyzed } = await (await server.call("POST", "/api/applications", { body: nightly })).json();
     await store.updateApplication(FOLDER_A, { next_action: "66" });
     await store.updateApplication(FOLDER_B, { next_action: "call 66" });
-    const dir = path.join(data.engine, "applications");
-    expect(await importNextActionGuesses(store, dir)).toHaveLength(1);
+    await store.updateApplication(unanalyzed, { next_action: "70" });
+    const found = await importNextActionEstimates(store, dir);
+    expect(found.map((f) => [f.folder, f.compared]).sort()).toEqual([[FOLDER_A, true], [unanalyzed, false]].sort());
     expect((await store.getApplication(FOLDER_A)).next_action).toBe("66"); // a dry run changes nothing
-    expect(await importNextActionGuesses(store, dir, { apply: true })).toHaveLength(1);
-    expect(await importNextActionGuesses(store, dir, { apply: true })).toHaveLength(0);
-    expect(guessFile(FOLDER_A)).toMatchObject({ status: "guessed", score: 66, ai_score: 70, origin: "next_action" });
+    expect(await importNextActionEstimates(store, dir, { apply: true })).toHaveLength(2);
+    expect(await importNextActionEstimates(store, dir, { apply: true })).toHaveLength(0);
     expect((await store.getApplication(FOLDER_A)).next_action).toBe("");
+    expect((await store.getApplication(unanalyzed)).next_action).toBe("");
     expect((await store.getApplication(FOLDER_B)).next_action).toBe("call 66");
-    server = await start(testConfig(data.root));
-    expect(await (await server.call("GET", "/api/game")).json()).toMatchObject({ coins: 5, guesses: 1, aiHigher: 1 });
+    expect(await (await server.call("GET", "/api/game")).json()).toMatchObject({
+      coins: 0, guesses: 0, nightly: { count: 1, averageNightly: 66, averageAnalyze: 70 },
+    });
   });
 });
 

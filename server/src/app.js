@@ -17,6 +17,7 @@ import {
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
 import { attachGuess, gameSummary, GuessError, hideScore, parseGuess, passGuess, saveGuess } from "./guess.js";
+import { estimateSummary, saveEstimate, standingEstimate } from "./estimate.js";
 import { listSkipped, SKIPPED_DIR, skipApplication } from "./skipped.js";
 import { passwordMatches, createLoginLimiter, originGuard } from "./security.js";
 import { runProcess, findPython } from "./process.js";
@@ -478,6 +479,7 @@ export function createApp(cfg, deps = {}) {
       const skippedCoins = skipped.reduce((s, x) => s + (x.guess?.coins || 0), 0);
       res.json({
         ...summary,
+        nightly: estimateSummary(APPLICATIONS_DIR),
         coins: summary.coins + skippedCoins,
         skipped: {
           count: skipped.length,
@@ -1217,6 +1219,7 @@ export function createApp(cfg, deps = {}) {
         return res.status(422).json({ error: "This application has no saved posting.txt to re-analyze" });
       }
 
+      const estimate = standingEstimate(folderPath);
       const analysis = await analyzePosting(model, row.company, row.role, readFileSync(postingPath, "utf-8"), folder);
       await updateApplicationRowByFolder(folder, {
         match_score: analysis.match_score,
@@ -1225,6 +1228,7 @@ export function createApp(cfg, deps = {}) {
         ...(row.variant ? {} : { variant: analysis.base_variant }),
       });
       saveAnalysis(folder, analysis);
+      if (estimate !== null) saveEstimate(folderPath, { score: estimate, analyzed: analysis.match_score });
       if (guess !== null) {
         saveGuess(folderPath, { score: guess, aiScore: analysis.match_score, aiSource: "engine" });
       } else if (row.scoreHidden) {

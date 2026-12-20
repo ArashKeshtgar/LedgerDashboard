@@ -52,13 +52,59 @@ export function payoutFor(applicationsDir, estimate) {
 
 // Called once Claude's score is in. payout is 0 for re-analyzing a posting
 // that already had its bet: the cost counts, but there is no second prize.
-export function settleBet(applicationsDir, { folder, score, usages, payout, unlocked }) {
+// The guess duel: before Analyze you guess its score, against the AI's own
+// guess, the nightly estimate (free, it's already there). Closer wins; an
+// exact guess or a near one also earns points.
+export const GUESS_POINTS = [
+  { within: 0, points: 10 },
+  { within: 2, points: 5 },
+  { within: 5, points: 2 },
+];
+
+// undefined/"" means no guess; anything else must be a whole 0-100.
+export function readGuess(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 100) throw new BetError("Your guess must be a whole number from 0 to 100");
+  return n;
+}
+
+export function judgeGuess(you, ai, score) {
+  if (you === null) return null;
+  const off = Math.abs(you - score);
+  const aiOff = ai === null ? null : Math.abs(ai - score);
+  return {
+    you, ai, off, aiOff,
+    points: GUESS_POINTS.find((p) => off <= p.within)?.points || 0,
+    duel: aiOff === null ? null : off < aiOff ? "you" : off > aiOff ? "ai" : "draw",
+  };
+}
+
+export function guessSummary(applicationsDir) {
+  const guesses = readBets(applicationsDir).filter((b) => b.guess).map((b) => ({ ...b.guess, at: b.at, folder: b.folder, score: b.score }));
+  const duels = guesses.filter((g) => g.duel);
+  const avg = (list) => (list.length ? Math.round((list.reduce((s, v) => s + v, 0) / list.length) * 10) / 10 : null);
+  return {
+    guesses: guesses.length,
+    points: guesses.reduce((s, g) => s + g.points, 0),
+    exact: guesses.filter((g) => g.off === 0).length,
+    youWon: duels.filter((g) => g.duel === "you").length,
+    aiWon: duels.filter((g) => g.duel === "ai").length,
+    draws: duels.filter((g) => g.duel === "draw").length,
+    yourDistance: avg(duels.map((g) => g.off)),
+    aiDistance: avg(duels.map((g) => g.aiOff)),
+    recent: guesses.slice(-10).reverse(),
+  };
+}
+
+export function settleBet(applicationsDir, { folder, score, usages, payout, unlocked, guess = null, aiGuess = null }) {
   const usd = money(usages.filter(Boolean).reduce((s, u) => s + (u.usd || 0), 0));
   const line = readWinLine(applicationsDir);
   const won = Number(score) >= line;
   const bet = {
     at: new Date().toISOString(), folder, usd, score: Number(score), line, won,
     prize: won ? money(usd * payout) : 0,
+    ...(guess === null ? {} : { guess: judgeGuess(guess, aiGuess, Number(score)) }),
     ...(unlocked ? { unlocked: true } : {}),
   };
   const file = path.join(applicationsDir, BETS);
@@ -140,4 +186,9 @@ export function checkBank(bank, unlock) {
 export function prizeFor(applicationsDir, row) {
   const bet = readBets(applicationsDir).findLast((b) => b.folder === row.folder && b.prize > 0);
   return bet ? { usd: bet.prize, paid: sentAt(row, bet) !== null } : null;
+}
+
+// The guess made on this posting's latest Analyze, if any.
+export function guessFor(applicationsDir, folder) {
+  return readBets(applicationsDir).findLast((b) => b.folder === folder)?.guess || null;
 }

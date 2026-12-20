@@ -29,9 +29,39 @@ export function BetResult({ bet }) {
       {bet.estimate !== null && `Nightly ${bet.estimate} → `}Analyze {bet.score},{" "}
       {bet.score === bet.line ? "right on" : `${points(Math.abs(bet.score - bet.line))} ${bet.won ? "over" : "under"}`} your
       line of {bet.line}{cost}
+      <GuessLine guess={bet.guess} />
       {bet.prize && (
         <div>🎁 {bet.prize.paid ? `Prize paid: ${usd(bet.prize.usd)}` : `${usd(bet.prize.usd)} prize is waiting: send this application to collect it`}</div>
       )}
+    </div>
+  );
+}
+
+// Before Analyze: your guess of the exact score, against the AI's (the
+// nightly estimate).
+export function GuessInput({ value, onChange, ai, disabled }) {
+  return (
+    <label className="d-flex align-items-center gap-2 small mb-0">
+      🎯 Your guess
+      <input
+        type="number" min="0" max="100" step="1" className="form-control form-control-sm win-line-input"
+        value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder="—"
+      />
+      {ai !== null && ai !== undefined && <span className="text-muted">AI guesses {ai}</span>}
+    </label>
+  );
+}
+
+const DUEL = { you: "🥇 You beat the AI", ai: "🤖 The AI guessed closer", draw: "🤝 Draw with the AI" };
+
+function GuessLine({ guess }) {
+  if (!guess) return null;
+  const off = guess.off === 0 ? "exactly right" : `${points(guess.off)} off`;
+  const ai = guess.ai === null ? "" : ` · AI guessed ${guess.ai} (${guess.aiOff === 0 ? "exact" : `${guess.aiOff} off`})`;
+  return (
+    <div>
+      🎯 You guessed {guess.you}, {off}{ai}{guess.duel && ` — ${DUEL[guess.duel]}`}
+      {guess.points > 0 && <strong> · +{guess.points} points</strong>}
     </div>
   );
 }

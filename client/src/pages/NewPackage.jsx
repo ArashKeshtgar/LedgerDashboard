@@ -4,7 +4,7 @@ import { analyzePosting, buildPackage, skipApplication } from "../api.js";
 import { TrackBadge } from "../components/TrackBadge.jsx";
 import { trackForVariant } from "../track.js";
 import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
-import { BetResult } from "../components/Bet.jsx";
+import { BetResult, GuessInput } from "../components/Bet.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
 
@@ -37,6 +37,7 @@ export default function NewPackage() {
   const [buildModel, setBuildModel] = useAiModel("build");
   const [analysis, setAnalysis] = useState(null);
   const [bank, reloadBank] = useBank();
+  const [guess, setGuess] = useState("");
   const [error, setError] = useState(null);
   const [errorDetails, setErrorDetails] = useState(null);
 
@@ -53,7 +54,7 @@ export default function NewPackage() {
     setError(null);
     setStep("analyzing");
     try {
-      const result = await analyzePosting({ ...form, model: analyzeModel, unlock });
+      const result = await analyzePosting({ ...form, model: analyzeModel, unlock, guess });
       setAnalysis(result);
       setStep("analyzed");
     } catch (err) {
@@ -203,6 +204,7 @@ export default function NewPackage() {
                   {step === "analyzing" ? "Analyzing…" : bank?.locked === "bank" ? "🔓 Unlock and analyze" : "Analyze"}
                 </button>
                 <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={step === "analyzing"} />
+                <GuessInput value={guess} onChange={setGuess} disabled={step === "analyzing"} />
               </div>
             </form>
           )}

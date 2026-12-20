@@ -47,7 +47,7 @@ export default function GamePage() {
   }
 
   if (!game) return error ? <div className="alert alert-danger">{error}</div> : <div className="text-muted">Loading…</div>;
-  const { nightly, bank } = game;
+  const { nightly, bank, guesses } = game;
   const reset = new Date(bank.resetsAt).toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" });
 
   return (
@@ -201,6 +201,46 @@ export default function GamePage() {
             </table>
           </div>
         )}
+      </div>
+
+      <div className="card mb-4">
+        <div className="card-header">🎯 You against the AI — guess the Analyze score</div>
+        <div className="card-body">
+          <div className="text-muted small mb-3">
+            Type your guess beside Analyze. The AI's guess is the nightly score. Whoever is closer wins; exact is +10
+            points, within 2 is +5, within 5 is +2.
+          </div>
+          {guesses.guesses === 0 ? (
+            <span className="text-muted">No guesses yet.</span>
+          ) : (
+            <>
+              <div className="row g-3">
+                <Stat label="You / AI / draw" value={`${guesses.youWon} / ${guesses.aiWon} / ${guesses.draws}`} />
+                <Stat label="Points" value={`⭐ ${guesses.points}`} note={`${guesses.exact} exact of ${guesses.guesses}`} />
+                <Stat label="Your usual distance" value={guesses.yourDistance} />
+                <Stat label="The AI's usual distance" value={guesses.aiDistance} />
+              </div>
+              <div className="table-responsive mt-3">
+                <table className="table table-sm mb-0">
+                  <thead>
+                    <tr><th>Date</th><th className="text-end">You</th><th className="text-end">AI</th><th className="text-end">Analyze</th><th>Result</th></tr>
+                  </thead>
+                  <tbody>
+                    {guesses.recent.map((g) => (
+                      <tr key={g.at}>
+                        <td>{String(g.at).slice(0, 10)}</td>
+                        <td className="text-end">{g.you}</td>
+                        <td className="text-end">{g.ai ?? "—"}</td>
+                        <td className="text-end">{g.score}</td>
+                        <td>{g.duel === "you" ? "🥇 You" : g.duel === "ai" ? "🤖 AI" : g.duel === "draw" ? "🤝 Draw" : "—"}{g.points > 0 && ` · +${g.points}`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="card">

@@ -25,7 +25,7 @@ import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
 import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
-import { BetChip, BetOdds, BetResult } from "../components/Bet.jsx";
+import { BetChip, BetOdds, BetResult, GuessInput } from "../components/Bet.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
 
@@ -209,6 +209,7 @@ export default function ApplicationDetail() {
   const [reanalyzeResult, setReanalyzeResult] = useState(null);
   const [reanalyzeError, setReanalyzeError] = useState(null);
   const [bank, reloadBank] = useBank(app?.stage === "draft");
+  const [guess, setGuess] = useState("");
   const [followupPending, setFollowupPending] = useState(false);
   const [followupError, setFollowupError] = useState(null);
   const [editingField, setEditingField] = useState(null);
@@ -356,13 +357,14 @@ export default function ApplicationDetail() {
     setReanalyzeResult(null);
     setReanalyzing(true);
     try {
-      const result = await reanalyzePackage(app.folder, analyzeModel, unlock);
+      const result = await reanalyzePackage(app.folder, analyzeModel, unlock, guess);
       setApp((a) => ({ ...a, ...result.application, analysis: { ...a.analysis, source: "engine" } }));
       setReanalyzeResult(result);
     } catch (e) {
       setReanalyzeError(e.message);
     } finally {
       setReanalyzing(false);
+      setGuess("");
       reloadBank();
     }
   }
@@ -500,6 +502,7 @@ export default function ApplicationDetail() {
             <BetOdds odds={app.odds} />
             <BankBar bank={bank} />
             <div className="d-flex flex-wrap align-items-center gap-2">
+              <GuessInput value={guess} onChange={setGuess} ai={app.odds?.estimate} disabled={reanalyzing} />
               <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={reanalyzing} />
               <button
                 type="button"

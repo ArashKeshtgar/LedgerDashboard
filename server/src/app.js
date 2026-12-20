@@ -16,7 +16,7 @@ import {
 } from "./rejections.js";
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
-import { bankView, checkBank, payoutFor, prizeFor, settleBet } from "./bank.js";
+import { bankView, checkBank, guessFor, guessSummary, payoutFor, prizeFor, readGuess, settleBet } from "./bank.js";
 import { BetError, betView, gameSummary, saveGameSettings } from "./bets.js";
 import { estimateSummary, saveEstimate, standingEstimate } from "./estimate.js";
 import { listSkipped, SKIPPED_DIR, skipApplication } from "./skipped.js";
@@ -454,6 +454,7 @@ export function createApp(cfg, deps = {}) {
     return {
       ...gameSummary(APPLICATIONS_DIR, rows),
       bank: bankView(APPLICATIONS_DIR, rows),
+      guesses: guessSummary(APPLICATIONS_DIR),
       nightly: estimateSummary(APPLICATIONS_DIR),
     };
   };
@@ -462,7 +463,7 @@ export function createApp(cfg, deps = {}) {
   const postingBet = (row) => {
     const { bet, odds } = betView(APPLICATIONS_DIR, row);
     return {
-      bet: bet && { ...bet, prize: prizeFor(APPLICATIONS_DIR, row) },
+      bet: bet && { ...bet, prize: prizeFor(APPLICATIONS_DIR, row), guess: guessFor(APPLICATIONS_DIR, row.folder) },
       odds: odds && { ...odds, payout: payoutFor(APPLICATIONS_DIR, odds.estimate) },
     };
   };
@@ -1152,7 +1153,7 @@ export function createApp(cfg, deps = {}) {
   // same folder in rather than making a new one, so analyzing a posting twice
   // (or analyzing one already added by hand) can't silently fork into two
   // folders for the same job. Body: { company, role, postingText, location?,
-  // source?, posting_url?, model?, unlock? }
+  // source?, posting_url?, model?, unlock?, guess? }
   app.post("/api/packages/analyze", async (req, res) => {
     try {
       const { company, role, postingText, location, source, posting_url } = req.body || {};
@@ -1161,6 +1162,7 @@ export function createApp(cfg, deps = {}) {
       }
 
       const model = requestedModel(req.body, "analyze");
+      const guess = readGuess(req.body.guess);
       const unlocked = checkBank(await currentBank(), req.body.unlock);
       const duplicate = findCompanyHistory(company);
       const payout = payoutFor(APPLICATIONS_DIR, null);
@@ -1175,7 +1177,7 @@ export function createApp(cfg, deps = {}) {
       writeFileSync(path.join(APPLICATIONS_DIR, folder, "posting.txt"), postingText, "utf-8");
       for (const u of analysis.usages) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), u);
       saveAnalysis(folder, analysis);
-      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked });
+      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked, guess });
       const createdRow = await withPipelineFor(folder);
 
       res.json({
@@ -1198,7 +1200,8 @@ export function createApp(cfg, deps = {}) {
   // was missing when it went out, which is what Stats correlates with
   // rejections. A variant already set is left alone (the build may rely on
   // it); a draft saved unscored gets its first one here.
-  // Body: { folder, model?, unlock? }
+  // Body: { folder, model?, unlock?, guess? }; the AI's guess in the duel is
+  // the nightly estimate, when there is one.
   app.post("/api/packages/reanalyze", async (req, res) => {
     try {
       const { folder } = req.body || {};
@@ -1218,6 +1221,7 @@ export function createApp(cfg, deps = {}) {
         return res.status(422).json({ error: "This application has no saved posting.txt to re-analyze" });
       }
 
+      const guess = readGuess(req.body.guess);
       const unlocked = checkBank(await currentBank(), req.body.unlock);
       const estimate = standingEstimate(folderPath);
       const firstBet = estimate !== null || !existsSync(path.join(folderPath, "analysis.json"));
@@ -1231,7 +1235,7 @@ export function createApp(cfg, deps = {}) {
       });
       saveAnalysis(folder, analysis);
       if (estimate !== null) saveEstimate(folderPath, { score: estimate, analyzed: analysis.match_score });
-      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked });
+      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked, guess, aiGuess: estimate });
       const updated = await withPipelineFor(folder);
       res.json({
         ...analysis,

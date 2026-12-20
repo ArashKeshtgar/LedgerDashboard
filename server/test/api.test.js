@@ -155,6 +155,23 @@ describe("the Analyze bet", () => {
     expect((await bank()).balance).toBe(1.988);
   });
 
+  it("settles the guess duel against the nightly estimate", async () => {
+    server = await start(testConfig(data.root), { anthropic: pricedClaude([70, 70, 70, 60]) });
+    const duel = async (nightlyScore, guess) => {
+      const folder = await draft(nightlyScore);
+      const res = await server.call("POST", "/api/packages/reanalyze", { body: { folder, guess } });
+      return { status: res.status, guess: (await res.json()).application?.bet?.guess };
+    };
+    expect((await duel(66, 70)).guess).toMatchObject({ you: 70, ai: 66, off: 0, points: 10, duel: "you" });
+    expect((await duel(71, 74)).guess).toMatchObject({ off: 4, aiOff: 1, points: 2, duel: "ai" });
+    expect((await duel(68, 72)).guess).toMatchObject({ points: 5, duel: "draw" });
+    expect((await duel(62, "")).guess).toBeNull();
+    for (const bad of [101, -1, 7.5, "x"]) expect((await duel(62, bad)).status).toBe(400);
+    expect((await game()).guesses).toMatchObject({
+      guesses: 3, points: 17, exact: 1, youWon: 1, aiWon: 1, draws: 1, yourDistance: 2, aiDistance: 2.3,
+    });
+  });
+
   it("pays no second prize for analyzing the same posting again", async () => {
     server = await start(testConfig(data.root), { anthropic: pricedClaude([80, 85]) });
     const folder = await draft(72);

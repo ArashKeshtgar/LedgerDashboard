@@ -382,6 +382,41 @@ describe("resume engine", () => {
     expect(none.calls).toEqual([]);
   });
 
+  it("runs analyze and build on the model the request picks, and refuses an unknown one", async () => {
+    const anthropic = fakeAnthropic((req) => (req.tools[0].name === "submit_package" ? packageInput : {
+      base_variant: "dotnet_azure", match_score: 70, recommendation: "apply",
+      reasoning: "Ok.", gaps: [], gap_tags: [],
+    }));
+    server = await start(testConfig(data.root), { anthropic });
+    const posting = { company: "Initech", role: "Dev", postingText: "C#" };
+    const { folder } = await (await server.call("POST", "/api/packages/analyze", { body: posting })).json();
+    await server.call("POST", "/api/packages/reanalyze", { body: { folder, model: "claude-opus-5-5" } });
+    const build = { ...posting, folder, base_variant: "dotnet_azure" };
+    await server.call("POST", "/api/packages/build", { body: build });
+    const paid = anthropic.calls.length;
+    await server.call("POST", "/api/packages/build", { body: { ...build, model: "claude-sonnet-5" } });
+
+    const [analyze, reanalyze, buildDefault] = anthropic.calls;
+    expect(analyze).toMatchObject({ model: "claude-sonnet-5", tool_choice: { type: "tool", name: "submit_analysis" } });
+    expect(analyze.output_config).toBeUndefined();
+    // Opus 5.5 answers a forced tool_choice with a 400.
+    const opus = { model: "claude-opus-5-5", tool_choice: { type: "auto" }, output_config: { effort: "high" } };
+    expect(reanalyze).toMatchObject(opus);
+    expect(buildDefault).toMatchObject(opus);
+    expect(anthropic.calls[paid]).toMatchObject({
+      model: "claude-sonnet-5", tool_choice: { type: "tool", name: "submit_package" },
+    });
+
+    const before = anthropic.calls.length;
+    for (const [url, body] of [["analyze", posting], ["reanalyze", { folder }], ["build", build]]) {
+      for (const model of ["claude-fable-5-2", "toString"]) {
+        const res = await server.call("POST", `/api/packages/${url}`, { body: { ...body, model } });
+        expect(res.status).toBe(400);
+      }
+    }
+    expect(anthropic.calls).toHaveLength(before);
+  }, 30_000);
+
   it("analyze drops a closed gap slug even when the model ignores the prompt", async () => {
     writeFileSync(
       path.join(data.engine, "gap_tags.yml"),

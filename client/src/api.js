@@ -146,11 +146,11 @@ export async function askAssistant({ mode, question, history }) {
   return body;
 }
 
-export async function analyzePosting({ company, role, postingText, location, source, posting_url }) {
+export async function analyzePosting({ company, role, postingText, location, source, posting_url, model }) {
   const res = await fetch(`${API_BASE}/api/packages/analyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ company, role, postingText, location, source, posting_url }),
+    body: JSON.stringify({ company, role, postingText, location, source, posting_url, model }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Analysis failed (${res.status})`);
@@ -196,11 +196,11 @@ export async function buildPackage(fields) {
 
 // Re-score a draft's saved posting against today's fact bank — its gap
 // tags were a snapshot from when it was first analyzed.
-export async function reanalyzePackage(folder) {
+export async function reanalyzePackage(folder, model) {
   const res = await fetch(`${API_BASE}/api/packages/reanalyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ folder }),
+    body: JSON.stringify({ folder, model }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Re-analyze failed (${res.status})`);

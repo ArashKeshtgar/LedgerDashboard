@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { analyzePosting, buildPackage, deleteApplication } from "../api.js";
 import { TrackBadge } from "../components/TrackBadge.jsx";
 import { trackForVariant } from "../track.js";
+import ModelPicker from "../components/ModelPicker.jsx";
+import { useAiModel } from "../aiModels.js";
 
 const SOURCES = ["linkedin", "indeed", "ziprecruiter", "company_site", "referral", "agency", "other"];
 
@@ -29,6 +31,8 @@ export default function NewPackage() {
     source: "linkedin",
     posting_url: "",
   });
+  const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
+  const [buildModel, setBuildModel] = useAiModel("build");
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
   const [errorDetails, setErrorDetails] = useState(null);
@@ -44,7 +48,7 @@ export default function NewPackage() {
     setError(null);
     setStep("analyzing");
     try {
-      const result = await analyzePosting(form);
+      const result = await analyzePosting({ ...form, model: analyzeModel });
       setAnalysis(result);
       setStep("analyzed");
     } catch (err) {
@@ -77,6 +81,7 @@ export default function NewPackage() {
         match_score: analysis.match_score,
         gap_tags: analysis.gap_tags,
         caveats: decision === "apply_with_caveats",
+        model: buildModel,
       });
       navigate(`/applications/${created.id}`);
     } catch (err) {
@@ -185,9 +190,12 @@ export default function NewPackage() {
                 />
               </div>
 
-              <button type="submit" className="btn btn-primary rounded-pill" disabled={step === "analyzing"}>
-                {step === "analyzing" ? "Analyzing…" : "Analyze"}
-              </button>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <button type="submit" className="btn btn-primary rounded-pill" disabled={step === "analyzing"}>
+                  {step === "analyzing" ? "Analyzing…" : "Analyze"}
+                </button>
+                <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={step === "analyzing"} />
+              </div>
             </form>
           )}
 
@@ -238,7 +246,8 @@ export default function NewPackage() {
                 </>
               )}
 
-              <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+              <div className="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+                <ModelPicker kind="build" value={buildModel} onChange={setBuildModel} disabled={step === "building"} />
                 <button
                   type="button"
                   className="btn btn-success rounded-pill"

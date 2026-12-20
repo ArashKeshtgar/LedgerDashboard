@@ -23,6 +23,8 @@ import SaveToPcButton from "../components/SaveToPcButton.jsx";
 import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
+import ModelPicker from "../components/ModelPicker.jsx";
+import { useAiModel } from "../aiModels.js";
 
 // Pipeline event dates are usually a plain YYYY-MM-DD, but the "Record a
 // stage update" form can attach a time too ("...T14:30") — show that as a
@@ -198,6 +200,8 @@ export default function ApplicationDetail() {
   const [contactError, setContactError] = useState(null);
   const [mailOpened, setMailOpened] = useState(false);
   const [showRebuild, setShowRebuild] = useState(false);
+  const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
+  const [buildModel, setBuildModel] = useAiModel("build");
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeResult, setReanalyzeResult] = useState(null);
   const [reanalyzeError, setReanalyzeError] = useState(null);
@@ -319,6 +323,7 @@ export default function ApplicationDetail() {
         // server saw no gap_tags and wiped the ones /analyze had saved.
         gap_tags: (app.gap_tags || "").split(",").filter(Boolean),
         caveats: decision === "apply_with_caveats",
+        model: buildModel,
       });
       // Building fills in the SAME draft row/folder, it never creates a new
       // one — navigating to `/applications/${id}` here would be a no-op (same
@@ -344,7 +349,7 @@ export default function ApplicationDetail() {
     setReanalyzeResult(null);
     setReanalyzing(true);
     try {
-      const result = await reanalyzePackage(app.folder);
+      const result = await reanalyzePackage(app.folder, analyzeModel);
       setApp((a) => ({ ...a, ...result.application, analysis: { ...a.analysis, source: "engine" } }));
       setReanalyzeResult(result);
     } catch (e) {
@@ -481,7 +486,8 @@ export default function ApplicationDetail() {
                 ? "📦 The package is built but not sent yet — review the files below, send the application, then mark it as sent. Until then it won't show up on the Pipeline or count in Stats."
                 : "📝 This package hasn't been sent yet — it won't show up on the Pipeline or count in Stats until you decide. Nothing gets built until you say so."}
             </span>
-            <div className="d-flex flex-wrap gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={reanalyzing} />
               <button
                 type="button"
                 className={`btn btn-sm rounded-pill ${unscored ? "btn-primary" : "btn-outline-primary"}`}
@@ -611,7 +617,8 @@ export default function ApplicationDetail() {
           )}
 
           {offerBuild && (
-          <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+          <div className="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+            <ModelPicker kind="build" value={buildModel} onChange={setBuildModel} disabled={!!deciding} />
             <button
               type="button"
               className="btn btn-sm btn-success rounded-pill"

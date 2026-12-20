@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { commitOutsideEdits, dismissHealthIssue, fetchHealth, reanalyzePackage, restoreHealthIssues } from "../api.js";
+import ModelPicker from "../components/ModelPicker.jsx";
+import { useAiModel } from "../aiModels.js";
 import { SEVERITY, issueLink } from "../components/TruthBits.jsx";
 
 // Notifies the navbar badge that the counts may have changed.
@@ -12,6 +14,7 @@ export default function HealthPage() {
   const [busy, setBusy] = useState({});
   const [results, setResults] = useState({});
   const [bulk, setBulk] = useState(null);
+  const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
 
   const load = () =>
     fetchHealth()
@@ -38,7 +41,7 @@ export default function HealthPage() {
   }
 
   const reanalyze = async (folder) => {
-    const r = await reanalyzePackage(folder);
+    const r = await reanalyzePackage(folder, analyzeModel);
     return `Re-analyzed: ${r.previous.gap_tags || "none"} → ${r.gap_tags.join(",") || "none"} (match ${r.previous.match_score} → ${r.match_score})`;
   };
 
@@ -74,7 +77,11 @@ export default function HealthPage() {
             Re-checked every time this page loads.
           </div>
         </div>
-        <div className="d-flex gap-2 align-items-center">
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          {staleFolders.length > 0 && (
+            <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel}
+              disabled={Object.values(busy).some(Boolean) || (!!bulk && bulk.startsWith("Re-analyzing"))} />
+          )}
           {Object.entries(SEVERITY).map(([k, s]) => (
             <span key={k} className={`badge rounded-pill bg-${s.cls}-subtle text-${s.cls}-emphasis border`}>
               {s.icon} {health.counts[k]} {s.label.toLowerCase()}

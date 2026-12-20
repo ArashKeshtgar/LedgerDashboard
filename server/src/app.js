@@ -46,16 +46,38 @@ const BUILD_TIMEOUT_MS = 180_000;
 // usually comes back well-formed.
 class MalformedAnalysisError extends Error {}
 
-// Analyze runs on Sonnet 5: on Opus 5.5 (2026-12-14 to 12-19) a re-analyze
-// averaged $0.149 against $0.047, too much for a scoring call.
-const ANALYZE_MODEL = "claude-sonnet-5";
+// The two models the dashboard's pickers offer for analyze and build. Opus 5.5
+// always thinks and rejects a forced tool_choice, so it gets "auto" (the
+// prompts name the one tool to call), an explicit effort (its default is
+// medium) and room for the thinking in max_tokens.
+const AI_MODELS = {
+  "claude-sonnet-5": (tool, maxTokens) => ({
+    model: "claude-sonnet-5",
+    max_tokens: maxTokens,
+    tool_choice: { type: "tool", name: tool },
+  }),
+  "claude-opus-5-5": (tool) => ({
+    model: "claude-opus-5-5",
+    max_tokens: 16000,
+    output_config: { effort: "high" },
+    tool_choice: { type: "auto" },
+  }),
+};
 
-// Build runs on Opus 5.5 for sharper résumé text. Opus 5.5 always thinks and
-// rejects a forced tool_choice, so build uses "auto" with a prompt line that
-// names the one tool to call. Effort defaults to medium on this model, so
-// it is set explicitly; max_tokens leaves room for the thinking.
-const BUILD_MODEL = "claude-opus-5-5";
-const BUILD_OUTPUT_CONFIG = { effort: "high" };
+// Used when a request names no model (a script, an old open tab). Analyze is
+// on Sonnet because a re-analyze on Opus averaged $0.149 against $0.047.
+// Keep in step with DEFAULT_MODELS in client/src/aiModels.js.
+const DEFAULT_MODELS = { analyze: "claude-sonnet-5", build: "claude-opus-5-5" };
+
+class UnknownModelError extends Error {}
+
+// The model a request asks for, or a 400: an unknown id must not reach the
+// API, and must not silently become a different (maybe pricier) model.
+function requestedModel(body, kind) {
+  const model = body?.model ?? DEFAULT_MODELS[kind];
+  if (typeof model === "string" && Object.hasOwn(AI_MODELS, model)) return model;
+  throw new UnknownModelError(`Unknown model. Use one of: ${Object.keys(AI_MODELS).join(", ")}`);
+}
 
 export function createApp(cfg, deps = {}) {
   const store = deps.store;
@@ -83,6 +105,7 @@ export function createApp(cfg, deps = {}) {
   function sendError(res, err) {
     if (err instanceof FileLockedError) return res.status(423).json({ error: err.message });
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
+    if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
     if (err instanceof ContactValidationError) return res.status(400).json({ error: err.message });
     // A value the database refused (bad date, too long, duplicate, constraint).
     if (isStoreValidationError(err)) return res.status(400).json({ error: `Invalid value: ${err.message}` });
@@ -909,7 +932,7 @@ export function createApp(cfg, deps = {}) {
   // folder: the draft being re-analyzed, so its cost is filed with it right
   // away; a new posting has no folder yet, so the caller files `usage` once
   // it exists.
-  async function analyzePosting(company, role, postingText, folder = null) {
+  async function analyzePosting(model, company, role, postingText, folder = null) {
     const facts = loadFactBank();
     const factSummary = Object.values(facts)
       .filter((f) => !(f.tags || []).includes("excluded"))
@@ -928,12 +951,11 @@ export function createApp(cfg, deps = {}) {
     // trusted the description over the facts) — so the facts are ranked first.
     const client = anthropicClient();
     const request = {
-      model: ANALYZE_MODEL,
-      max_tokens: 4096,
+      ...AI_MODELS[model]("submit_analysis", 4096),
       system: cachedSystem(
         "You are scoring how well a job posting matches a candidate, using ONLY the facts " +
         "listed below — never invent experience, numbers or skills not in this list. " +
-        "Call submit_analysis with your result. The fact bank is the source of truth: if a " +
+        "Reply only by calling the submit_analysis tool, exactly once. The fact bank is the source of truth: if a " +
         "dictionary description below says the candidate lacks something a fact shows, the " +
         "fact wins.\n\n" +
         // 2026-12-07 (Blakes "Financial Systems Specialist"): four of six gap
@@ -963,7 +985,6 @@ export function createApp(cfg, deps = {}) {
         { role: "user", content: `Job posting for ${role} at ${company}:\n\n${postingText}` },
       ],
       tools: [ANALYZE_TOOL],
-      tool_choice: { type: "tool", name: "submit_analysis" },
     };
     // A leaked-fields reply failed three clicks in a row on 2026-12-14 and
     // then came back fine, so one automatic retry saves the human the
@@ -1053,7 +1074,7 @@ export function createApp(cfg, deps = {}) {
   // same folder in rather than making a new one, so analyzing a posting twice
   // (or analyzing one already added by hand) can't silently fork into two
   // folders for the same job. Body: { company, role, postingText, location?,
-  // source?, posting_url? }
+  // source?, posting_url?, model? }
   app.post("/api/packages/analyze", async (req, res) => {
     try {
       const { company, role, postingText, location, source, posting_url } = req.body || {};
@@ -1061,8 +1082,9 @@ export function createApp(cfg, deps = {}) {
         return res.status(400).json({ error: "company, role and postingText are required" });
       }
 
+      const model = requestedModel(req.body, "analyze");
       const duplicate = findCompanyHistory(company);
-      const analysis = await analyzePosting(company, role, postingText);
+      const analysis = await analyzePosting(model, company, role, postingText);
 
       const folder = await createApplicationRow({
         company, role, location, source, posting_url,
@@ -1094,10 +1116,11 @@ export function createApp(cfg, deps = {}) {
   // was missing when it went out, which is what Stats correlates with
   // rejections. A variant already set is left alone (the build may rely on
   // it); a draft saved unscored gets its first one here.
-  // Body: { folder }
+  // Body: { folder, model? }
   app.post("/api/packages/reanalyze", async (req, res) => {
     try {
       const { folder } = req.body || {};
+      const model = requestedModel(req.body, "analyze");
       if (!(await findLedgerRow(folder))) {
         return res.status(404).json({ error: `Unknown folder: ${folder}` });
       }
@@ -1112,7 +1135,7 @@ export function createApp(cfg, deps = {}) {
         return res.status(422).json({ error: "This application has no saved posting.txt to re-analyze" });
       }
 
-      const analysis = await analyzePosting(row.company, row.role, readFileSync(postingPath, "utf-8"), folder);
+      const analysis = await analyzePosting(model, row.company, row.role, readFileSync(postingPath, "utf-8"), folder);
       await updateApplicationRowByFolder(folder, {
         match_score: analysis.match_score,
         gap_tags: analysis.gap_tags.join(","),
@@ -1191,7 +1214,7 @@ export function createApp(cfg, deps = {}) {
   // POST /api/packages/build - stage 2 (heavy), only reached after the human
   // approval gate. `folder` must already exist (created by /analyze) — this
   // endpoint fills it in, it never creates a new row. Body: { folder,
-  // company, role, postingText, base_variant, match_score?, gaps?, caveats? }
+  // company, role, postingText, base_variant, match_score?, gaps?, caveats?, model? }
   async function buildPackage(req, res) {
     try {
       const { folder, company, role, postingText, base_variant, match_score, gap_tags, caveats } =
@@ -1202,6 +1225,7 @@ export function createApp(cfg, deps = {}) {
           .json({ error: "folder, company, role, postingText and base_variant are required" });
       }
 
+      const model = requestedModel(req.body, "build");
       const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, folder);
       if (!existsSync(folderPath)) {
         return res.status(404).json({
@@ -1225,9 +1249,7 @@ export function createApp(cfg, deps = {}) {
 
       const client = anthropicClient();
       const request = {
-        model: BUILD_MODEL,
-        max_tokens: 16000,
-        output_config: BUILD_OUTPUT_CONFIG,
+        ...AI_MODELS[model]("submit_package", 16000),
         system: cachedSystem(
           "You are building a tailored job application package using ONLY the fact bank below. " +
           "Reply only by calling the submit_package tool, exactly once. " +
@@ -1279,7 +1301,6 @@ export function createApp(cfg, deps = {}) {
           },
         ],
         tools: [buildPlanTool(facts, base_variant)],
-        tool_choice: { type: "auto" },
       };
 
       // Guardian check BEFORE anything is written to disk. A rejected package

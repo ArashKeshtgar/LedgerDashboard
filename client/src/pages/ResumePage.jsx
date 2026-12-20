@@ -208,7 +208,7 @@ export function BuiltResumePage() {
     <div>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <Link to={`/applications/${encodeURIComponent(folder)}`} className="btn btn-sm btn-outline-secondary rounded-pill mb-2">
+          <Link to={`/applications/${encodeURIComponent(folder)}`} className="btn btn-sm btn-outline-secondary mb-2">
             ← Back to application
           </Link>
           <h4 className="mb-0">📄 {data.file}</h4>

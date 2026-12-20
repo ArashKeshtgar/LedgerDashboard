@@ -183,7 +183,7 @@ export default function AssistantPanel() {
           }}
         >
           {turns.length > 0 && (
-            <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill mb-2" disabled={busy} onClick={() => send("brief")}>
+            <button type="button" className="btn btn-sm btn-outline-secondary mb-2" disabled={busy} onClick={() => send("brief")}>
               ☀️ Today's briefing
             </button>
           )}

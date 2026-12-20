@@ -6,7 +6,7 @@ const LABELS = { analyze: "Analyze model", build: "Build model" };
 export default function ModelPicker({ kind, value, onChange, disabled }) {
   return (
     <select
-      className="form-select form-select-sm rounded-pill w-auto"
+      className="form-select form-select-sm w-auto"
       aria-label={LABELS[kind]}
       title={`${LABELS[kind]} — average cost per call; remembered in this browser`}
       value={value}

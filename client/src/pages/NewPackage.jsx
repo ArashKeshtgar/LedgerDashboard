@@ -93,7 +93,7 @@ export default function NewPackage() {
 
   return (
     <div style={{ maxWidth: 720 }}>
-      <Link to="/" className="btn btn-sm btn-outline-secondary rounded-pill mb-3">
+      <Link to="/" className="btn btn-sm btn-outline-secondary mb-3">
         ← Back to list
       </Link>
 
@@ -191,7 +191,7 @@ export default function NewPackage() {
               </div>
 
               <div className="d-flex flex-wrap align-items-center gap-2">
-                <button type="submit" className="btn btn-primary rounded-pill" disabled={step === "analyzing"}>
+                <button type="submit" className="btn btn-primary" disabled={step === "analyzing"}>
                   {step === "analyzing" ? "Analyzing…" : "Analyze"}
                 </button>
                 <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={step === "analyzing"} />
@@ -250,7 +250,7 @@ export default function NewPackage() {
                 <ModelPicker kind="build" value={buildModel} onChange={setBuildModel} disabled={step === "building"} />
                 <button
                   type="button"
-                  className="btn btn-success rounded-pill"
+                  className="btn btn-success"
                   disabled={step === "building"}
                   onClick={() => handleDecision("apply")}
                 >
@@ -258,7 +258,7 @@ export default function NewPackage() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-warning rounded-pill"
+                  className="btn btn-warning"
                   disabled={step === "building"}
                   onClick={() => handleDecision("apply_with_caveats")}
                 >
@@ -266,7 +266,7 @@ export default function NewPackage() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-outline-secondary rounded-pill"
+                  className="btn btn-outline-secondary"
                   disabled={step === "building"}
                   onClick={() => handleDecision("skip")}
                 >

@@ -169,7 +169,7 @@ function StageUpdateForm({ options, onSubmit, pending }) {
       </div>
       <button
         type="submit"
-        className="btn btn-sm btn-outline-primary rounded-pill"
+        className="btn btn-sm btn-outline-primary"
         disabled={pending || !stage}
       >
         {pending ? "Logging…" : "Log update"}
@@ -464,7 +464,7 @@ export default function ApplicationDetail() {
 
   return (
     <div>
-      <Link to="/" className="btn btn-sm btn-outline-secondary rounded-pill mb-3">
+      <Link to="/" className="btn btn-sm btn-outline-secondary mb-3">
         ← Back to list
       </Link>
 
@@ -490,7 +490,7 @@ export default function ApplicationDetail() {
               <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={reanalyzing} />
               <button
                 type="button"
-                className={`btn btn-sm rounded-pill ${unscored ? "btn-primary" : "btn-outline-primary"}`}
+                className={`btn btn-sm ${unscored ? "btn-primary" : "btn-outline-primary"}`}
                 disabled={reanalyzing || deleting || !!deciding}
                 title="Score this posting against today's fact bank (one Claude call — uses API credit)"
                 onClick={handleReanalyze}
@@ -505,7 +505,7 @@ export default function ApplicationDetail() {
               </button>
               <button
                 type="button"
-                className="btn btn-sm btn-outline-danger rounded-pill"
+                className="btn btn-sm btn-outline-danger"
                 disabled={deleting || !!deciding}
                 onClick={() => setShowDeleteConfirm((v) => !v)}
               >
@@ -550,7 +550,7 @@ export default function ApplicationDetail() {
               </span>
               <button
                 type="button"
-                className="btn btn-sm btn-danger rounded-pill"
+                className="btn btn-sm btn-danger"
                 disabled={deleting}
                 onClick={handleDeleteDraft}
               >
@@ -558,7 +558,7 @@ export default function ApplicationDetail() {
               </button>
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary rounded-pill"
+                className="btn btn-sm btn-outline-secondary"
                 disabled={deleting}
                 onClick={() => setShowDeleteConfirm(false)}
               >
@@ -596,7 +596,7 @@ export default function ApplicationDetail() {
             <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
               <button
                 type="button"
-                className="btn btn-sm btn-success rounded-pill"
+                className="btn btn-sm btn-success"
                 disabled={approving || deleting || askContact}
                 onClick={startApprove}
               >
@@ -604,7 +604,7 @@ export default function ApplicationDetail() {
               </button>
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary rounded-pill"
+                className="btn btn-sm btn-outline-secondary"
                 disabled={approving || deleting}
                 onClick={() => {
                   setShowRebuild(true);
@@ -621,7 +621,7 @@ export default function ApplicationDetail() {
             <ModelPicker kind="build" value={buildModel} onChange={setBuildModel} disabled={!!deciding} />
             <button
               type="button"
-              className="btn btn-sm btn-success rounded-pill"
+              className="btn btn-sm btn-success"
               disabled={!!deciding || deleting}
               onClick={() => handleDecision("apply")}
             >
@@ -629,7 +629,7 @@ export default function ApplicationDetail() {
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-warning rounded-pill"
+              className="btn btn-sm btn-warning"
               disabled={!!deciding || deleting}
               onClick={() => handleDecision("apply_with_caveats")}
             >
@@ -637,7 +637,7 @@ export default function ApplicationDetail() {
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline-secondary rounded-pill"
+              className="btn btn-sm btn-outline-secondary"
               disabled={!!deciding || deleting}
               onClick={() => handleDecision("skip")}
             >
@@ -669,7 +669,7 @@ export default function ApplicationDetail() {
           <span>📝 This package hasn't been sent yet — it won't show up on the Pipeline or count in Stats until approved.</span>
           <button
             type="button"
-            className="btn btn-sm btn-success rounded-pill"
+            className="btn btn-sm btn-success"
             disabled={approving || askContact}
             onClick={startApprove}
           >
@@ -692,7 +692,7 @@ export default function ApplicationDetail() {
             saveLabel="Save contact & mark as sent"
             saving={contactSaving || approving}
             extraActions={
-              <button type="button" className="btn btn-sm btn-outline-primary rounded-pill"
+              <button type="button" className="btn btn-sm btn-outline-primary"
                 disabled={contactSaving || approving} onClick={() => saveContactAndApprove({})}>
                 Mark as sent without a contact
               </button>
@@ -714,7 +714,7 @@ export default function ApplicationDetail() {
             {!showRejectForm && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-danger rounded-pill"
+                className="btn btn-sm btn-outline-danger"
                 onClick={() => setShowRejectForm(true)}
               >
                 ❌ Mark as Rejected
@@ -735,7 +735,7 @@ export default function ApplicationDetail() {
               </div>
               <button
                 type="button"
-                className="btn btn-sm btn-danger rounded-pill"
+                className="btn btn-sm btn-danger"
                 disabled={rejectPending}
                 onClick={handleReject}
               >
@@ -743,7 +743,7 @@ export default function ApplicationDetail() {
               </button>
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary rounded-pill"
+                className="btn btn-sm btn-outline-secondary"
                 disabled={rejectPending}
                 onClick={() => {
                   setShowRejectForm(false);
@@ -863,12 +863,12 @@ export default function ApplicationDetail() {
             )}
             {app.stageHistory && app.stageHistory.length > 1 && (
               <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill"
+                <button type="button" className="btn btn-sm btn-outline-secondary"
                   disabled={undoPending} onClick={() => handleUndo(false)}>
                   ↩️ Undo last stage
                 </button>
                 {app.stageHistory.length > 2 && (
-                  <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill"
+                  <button type="button" className="btn btn-sm btn-outline-secondary"
                     disabled={undoPending} onClick={() => handleUndo(true)}>
                     ⏮️ Reset to draft
                   </button>
@@ -889,7 +889,7 @@ export default function ApplicationDetail() {
                 <div className="d-flex flex-wrap gap-2">
                   {app.contact_email && app.needsFollowup && (
                     <a
-                      className="btn btn-sm btn-warning rounded-pill"
+                      className="btn btn-sm btn-warning"
                       href={followupMailto(app)}
                       onClick={() => setMailOpened(true)}
                     >
@@ -898,7 +898,7 @@ export default function ApplicationDetail() {
                   )}
                   <button
                     type="button"
-                    className={`btn btn-sm rounded-pill ${
+                    className={`btn btn-sm ${
                       app.needsFollowup && !app.contact_email ? "btn-warning" : "btn-outline-secondary"
                     }`}
                     disabled={followupPending}
@@ -912,7 +912,7 @@ export default function ApplicationDetail() {
             {canFollowup && mailOpened && (
               <div className="alert alert-warning py-2 px-3 mt-2 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <span className="small">Your mail app opened with the draft. Sent it?</span>
-                <button type="button" className="btn btn-sm btn-success rounded-pill" disabled={followupPending}
+                <button type="button" className="btn btn-sm btn-success" disabled={followupPending}
                   onClick={handleEmailFollowupLogged}>
                   ✅ Yes, log it
                 </button>
@@ -942,7 +942,7 @@ export default function ApplicationDetail() {
                 <div className="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary rounded-pill"
+                    className="btn btn-sm btn-primary"
                     disabled={stageUpdatePending}
                     onClick={() => handleStageUpdate(next.key)}
                   >
@@ -1001,7 +1001,7 @@ export default function ApplicationDetail() {
             <span>Files in application folder</span>
             <div className="d-flex align-items-start gap-2">
               {packageBuilt && (
-                <Link to={`/resume/${encodeURIComponent(app.folder)}`} className="btn btn-sm btn-outline-primary rounded-pill">
+                <Link to={`/resume/${encodeURIComponent(app.folder)}`} className="btn btn-sm btn-outline-primary">
                   📄 View résumé — bullets linked to facts
                 </Link>
               )}

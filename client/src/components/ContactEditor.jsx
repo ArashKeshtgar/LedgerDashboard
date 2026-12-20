@@ -60,12 +60,12 @@ export default function ContactEditor({ initial = {}, onSave, onCancel, saveLabe
       )}
 
       <div className="col-12 d-flex flex-wrap gap-2 mt-2">
-        <button type="submit" className="btn btn-sm btn-success rounded-pill" disabled={saving}>
+        <button type="submit" className="btn btn-sm btn-success" disabled={saving}>
           {saving ? "Saving…" : saveLabel}
         </button>
         {extraActions}
         {onCancel && (
-          <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" disabled={saving}
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={saving}
             onClick={onCancel}>
             Cancel
           </button>

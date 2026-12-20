@@ -79,8 +79,8 @@ function LabelEditor({ slug, initial, isNew, factIds, onSave, onCancel }) {
       <input className="form-control form-control-sm mb-2" placeholder="What changed? (optional, goes into the history)" value={note} onChange={(e) => setNote(e.target.value)} />
       {error && <div className="text-danger small mb-2">{error}</div>}
       <div className="d-flex gap-2">
-        <button type="submit" className="btn btn-sm btn-primary rounded-pill" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
-        <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -176,10 +176,10 @@ export default function GapsPage() {
           </div>
         </div>
         <div className="d-flex gap-2">
-          <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={() => setHistory(history === "gap_tags" ? null : "gap_tags")}>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setHistory(history === "gap_tags" ? null : "gap_tags")}>
             🕘 History
           </button>
-          <button type="button" className="btn btn-sm btn-primary rounded-pill" onClick={() => setEditing({ isNew: true })}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => setEditing({ isNew: true })}>
             + New gap
           </button>
         </div>

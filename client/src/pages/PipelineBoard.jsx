@@ -76,7 +76,7 @@ function Card({ app, dragging, onDragStart, onDragEnd, canFollowup, onLogFollowu
       {canFollowup && (
         <button
           type="button"
-          className={`btn btn-sm rounded-pill w-100 mt-1 pipeline-followup-btn ${
+          className={`btn btn-sm w-100 mt-1 pipeline-followup-btn ${
             app.needsFollowup ? "btn-warning" : "btn-outline-secondary"
           }`}
           disabled={loggingFollowup}
@@ -118,7 +118,7 @@ function PendingCard({ app, onApprove, approving, onDelete, deleting }) {
         </span>
         <button
           type="button"
-          className="btn btn-sm btn-success rounded-pill"
+          className="btn btn-sm btn-success"
           disabled={approving || deleting}
           onClick={() => onApprove(app.folder)}
         >
@@ -471,7 +471,7 @@ export default function PipelineBoard() {
                 {cards.length > COLUMN_LIMIT && (
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-secondary rounded-pill pipeline-col-more"
+                    className="btn btn-sm btn-outline-secondary pipeline-col-more"
                     onClick={toggleExpanded}
                   >
                     {expanded ? "Show less" : `Show ${cards.length - COLUMN_LIMIT} more`}

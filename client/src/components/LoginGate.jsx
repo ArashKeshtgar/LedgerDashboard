@@ -44,7 +44,7 @@ export default function LoginGate({ children }) {
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
           />
-          <button type="submit" className="btn btn-primary rounded-pill" disabled={submitting}>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
             {submitting ? "Checking…" : "Enter"}
           </button>
         </form>

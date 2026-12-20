@@ -62,7 +62,7 @@ export default function Navbar() {
         <div className="d-flex align-items-center gap-2 order-xxl-last">
           <button
             type="button"
-            className="btn btn-sm btn-light rounded-pill text-nowrap assistant-launch"
+            className="btn btn-sm btn-light text-nowrap assistant-launch"
             title="AI assistant: today's briefing, or ask about your applications"
             onClick={() => window.dispatchEvent(new Event("assistant-open"))}
           >
@@ -118,7 +118,7 @@ export default function Navbar() {
             {passwordRequired && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-light rounded-pill ms-xxl-2 app-nav-logout"
+                className="btn btn-sm btn-outline-light ms-xxl-2 app-nav-logout"
                 onClick={() => logout().then(() => window.location.reload())}
               >
                 Log out

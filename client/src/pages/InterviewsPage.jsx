@@ -39,7 +39,7 @@ function QuestionCard({ q, interviews, titles, practice, onJump }) {
         </div>
         <h3 className="h6 mb-3">{q.question}</h3>
         {hidden ? (
-          <button type="button" className="btn btn-sm btn-outline-primary rounded-pill" onClick={() => setShown(true)}>
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setShown(true)}>
             Show answer
           </button>
         ) : (
@@ -160,7 +160,7 @@ export default function InterviewsPage() {
                       {i.recordText && (
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary rounded-pill"
+                          className="btn btn-sm btn-outline-secondary"
                           onClick={() => setOpenRecord(openRecord === i.id ? null : i.id)}
                         >
                           {openRecord === i.id ? "Hide notes" : "Notes"}

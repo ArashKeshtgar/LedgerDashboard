@@ -101,7 +101,7 @@ export default function HealthPage() {
           </span>
           <button
             type="button"
-            className="btn btn-sm btn-outline-primary rounded-pill"
+            className="btn btn-sm btn-outline-primary"
             disabled={!!bulk && bulk.startsWith("Re-analyzing")}
             onClick={() => reanalyzeAll(staleFolders)}
           >

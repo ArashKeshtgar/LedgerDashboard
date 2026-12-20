@@ -38,7 +38,7 @@ export default function SaveToPcButton({ folder, files }) {
     <div className="d-flex flex-column align-items-end gap-1">
       <button
         type="button"
-        className="btn btn-sm btn-primary rounded-pill"
+        className="btn btn-sm btn-primary"
         onClick={save}
         disabled={saving}
         title={

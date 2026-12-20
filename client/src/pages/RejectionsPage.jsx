@@ -221,7 +221,7 @@ export default function RejectionsPage() {
             <div className="d-flex flex-wrap gap-2">
               <button
                 type="button"
-                className={`btn btn-sm rounded-pill ${bucket === "all" ? "btn-dark" : "btn-outline-secondary"}`}
+                className={`btn btn-sm ${bucket === "all" ? "btn-dark" : "btn-outline-secondary"}`}
                 onClick={() => refilter(setBucket)("all")}
               >
                 All · {scoped.length}
@@ -230,7 +230,7 @@ export default function RejectionsPage() {
                 <button
                   key={b}
                   type="button"
-                  className={`btn btn-sm rounded-pill ${bucket === b ? "btn-dark" : "btn-outline-secondary"}`}
+                  className={`btn btn-sm ${bucket === b ? "btn-dark" : "btn-outline-secondary"}`}
                   onClick={() => refilter(setBucket)(b)}
                 >
                   {label(b)} · {n} ({Math.round((n / scoped.length) * 100)}%)
@@ -265,7 +265,7 @@ export default function RejectionsPage() {
                 {pending.length > 0 && (
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-success rounded-pill"
+                    className="btn btn-sm btn-outline-success"
                     disabled={busy}
                     onClick={(e) => {
                       e.preventDefault();
@@ -317,15 +317,15 @@ export default function RejectionsPage() {
                           <div className="text-muted">{label(g.bucket)}</div>
                         </td>
                         <td className="text-end text-nowrap">
-                          <a className="btn btn-sm btn-outline-secondary rounded-pill me-1" href={searchUrl(g)} target="_blank" rel="noreferrer">
+                          <a className="btn btn-sm btn-outline-secondary me-1" href={searchUrl(g)} target="_blank" rel="noreferrer">
                             {g.url ? "Posting" : "Find"} ↗
                           </a>
                           {g.trackedFolder ? (
-                            <Link className="btn btn-sm btn-outline-success rounded-pill" to={`/applications/${encodeURIComponent(g.trackedFolder)}`}>
+                            <Link className="btn btn-sm btn-outline-success" to={`/applications/${encodeURIComponent(g.trackedFolder)}`}>
                               In ledger
                             </Link>
                           ) : (
-                            <Link className="btn btn-sm btn-outline-primary rounded-pill" to={addUrl(g)}>
+                            <Link className="btn btn-sm btn-outline-primary" to={addUrl(g)}>
                               Add anyway
                             </Link>
                           )}
@@ -342,7 +342,7 @@ export default function RejectionsPage() {
 
       {filtered.length > shown.length && (
         <div className="text-center my-3">
-          <button type="button" className="btn btn-outline-secondary rounded-pill" onClick={() => setLimit(limit + PAGE)}>
+          <button type="button" className="btn btn-outline-secondary" onClick={() => setLimit(limit + PAGE)}>
             Show more ({filtered.length - shown.length} left)
           </button>
         </div>

@@ -117,10 +117,10 @@ function FactForm({ initial, isNew, sections, onSave, onCancel }) {
         </div>
       )}
       <div className="d-flex gap-2">
-        <button type="submit" className="btn btn-sm btn-primary rounded-pill" disabled={saving}>
+        <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
           {saving ? "Saving…" : isNew ? "Add fact" : "Save"}
         </button>
-        <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={onCancel} disabled={saving}>
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
       </div>
@@ -208,12 +208,12 @@ function FactCard({ fact, issues, highlighted, editing, sections, onEdit, onCanc
           <span className="small">Remove {fact.id} from the truth bank? (It stays in the history.)</span>
           <button
             type="button"
-            className="btn btn-sm btn-danger rounded-pill"
+            className="btn btn-sm btn-danger"
             onClick={() => onDelete().catch((e) => setDeleteError(e.message))}
           >
             Remove
           </button>
-          <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={() => setConfirmDelete(false)}>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setConfirmDelete(false)}>
             Cancel
           </button>
           {deleteError && <div className="text-danger small w-100">{deleteError}</div>}
@@ -302,10 +302,10 @@ export default function TruthBankPage() {
           </div>
         </div>
         <div className="d-flex gap-2">
-          <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={() => setHistory(history === "" ? null : "")}>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setHistory(history === "" ? null : "")}>
             🕘 History
           </button>
-          <button type="button" className="btn btn-sm btn-primary rounded-pill" onClick={() => { setAdding(true); setEditing(null); }}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => { setAdding(true); setEditing(null); }}>
             + New fact
           </button>
         </div>
@@ -328,7 +328,7 @@ export default function TruthBankPage() {
             {factIssues.length} health check{factIssues.length > 1 ? "s" : ""} on facts — the claim text is all the model
             ever reads, so these are the places a posting can be told something you actually have is missing.
           </span>
-          <Link to="/health" className="btn btn-sm btn-outline-dark rounded-pill">Open Health</Link>
+          <Link to="/health" className="btn btn-sm btn-outline-dark">Open Health</Link>
         </div>
       )}
 

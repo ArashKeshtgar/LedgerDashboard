@@ -6,6 +6,7 @@
   --shadow-md: 0 4px 10px rgba(16, 24, 40, 0.06), 0 2px 4px rgba(16, 24, 40, 0.05);
   --radius-lg: 14px;
   --radius-md: 10px;
+  --radius-btn: 8px; /* every button and button-like control */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
@@ -62,7 +63,7 @@ body {
   letter-spacing: -0.01em;
 }
 .app-navbar .nav-link {
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   padding: 6px 14px !important;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -285,8 +286,17 @@ body {
 }
 .search-input-wrap input {
   padding-left: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
 }
+
+/* ---- Buttons ----
+   Soft rectangles. Badges and chips stay pill-shaped, so a label doesn't
+   look like something to click. */
+.btn, .btn-sm, .btn-group-sm > .btn {
+  --bs-btn-border-radius: var(--radius-btn);
+  font-weight: 500;
+}
+.form-select-sm { border-radius: var(--radius-btn); }
 
 /* ---- Badges ---- */
 .badge {
@@ -317,7 +327,7 @@ body {
 .chip-neutral { background: rgba(11, 11, 11, 0.06);   color: #57564f; }
 
 /* ---- Compact icon buttons — a finer, quieter alternative to a labeled
-   pill button for a row of repeated per-row actions (table/card actions) ---- */
+   button for a row of repeated per-row actions (table/card actions) ---- */
 .icon-btn {
   display: inline-flex;
   align-items: center;
@@ -325,7 +335,7 @@ body {
   width: 30px;
   height: 30px;
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   border: 1px solid var(--border-soft);
   background: var(--surface);
   color: #8a8983;
@@ -454,7 +464,7 @@ body {
   gap: 4px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   padding: 3px;
 }
 .radio-pill {
@@ -464,7 +474,7 @@ body {
   font-size: 0.8rem;
   color: #6b6a66;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 7px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -485,7 +495,7 @@ body {
   gap: 6px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   padding: 5px 12px;
 }
 .date-filter-icon {
@@ -866,7 +876,7 @@ body {
   border: 0;
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   min-width: 26px;
   height: 26px;
   padding: 0 8px;
@@ -912,7 +922,7 @@ body {
   border: 1px solid #cfe0f6;
   background: #eef5fe;
   color: #1f5fb4;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   padding: 3px 14px;
   font-size: 0.8rem;
   cursor: pointer;
@@ -943,7 +953,7 @@ body {
   margin-bottom: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   max-width: 100%;
   overflow-x: auto;
@@ -955,7 +965,7 @@ body {
   font-size: 0.85rem;
   font-weight: 600;
   padding: 5px 14px;
-  border-radius: 999px;
+  border-radius: 7px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1102,11 +1112,11 @@ tr.fact-highlight > td {
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
 }
 .wx-tab {
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   padding: 4px 14px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -1241,7 +1251,7 @@ tr.fact-highlight > td {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(6px);
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   user-select: none;
   -webkit-user-select: none;
@@ -1253,7 +1263,7 @@ tr.fact-highlight > td {
   width: 34px;
   height: 34px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   background: transparent;
   color: #4a4a47;
   cursor: pointer;

@@ -42,7 +42,7 @@ export default function UpdateBanner() {
   return (
     <div className="alert alert-primary d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-3">
       <span className="small">A newer version of the dashboard is available.</span>
-      <button type="button" className="btn btn-sm btn-primary rounded-pill" onClick={() => window.location.reload()}>
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => window.location.reload()}>
         Reload
       </button>
     </div>

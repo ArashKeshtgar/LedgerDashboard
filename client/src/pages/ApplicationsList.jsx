@@ -361,10 +361,10 @@ export default function ApplicationsList() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <Link to="/packages/new" className="btn btn-primary rounded-pill">
+          <Link to="/packages/new" className="btn btn-primary">
             🤖 Build with AI
           </Link>
-          <Link to="/applications/new" className="btn btn-outline-primary rounded-pill">
+          <Link to="/applications/new" className="btn btn-outline-primary">
             + Add application
           </Link>
         </div>
@@ -456,7 +456,7 @@ export default function ApplicationsList() {
         {dayFilter && (
           <button
             type="button"
-            className="btn btn-sm btn-warning rounded-pill"
+            className="btn btn-sm btn-warning"
             onClick={() => setDayFilter(null)}
             title="Rows sent, found or rejected on this day"
           >
@@ -465,7 +465,7 @@ export default function ApplicationsList() {
         )}
 
         {filtersActive && (
-          <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={resetFilters}>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={resetFilters}>
             Clear filters
           </button>
         )}

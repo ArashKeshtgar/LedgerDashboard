@@ -45,7 +45,7 @@ export default function NewApplication() {
 
   return (
     <div style={{ maxWidth: 560 }}>
-      <Link to="/" className="btn btn-sm btn-outline-secondary rounded-pill mb-3">
+      <Link to="/" className="btn btn-sm btn-outline-secondary mb-3">
         ← Back to list
       </Link>
 
@@ -135,7 +135,7 @@ export default function NewApplication() {
               sent, so it doesn't show up on the Pipeline or count in Stats until then.
             </div>
 
-            <button type="submit" className="btn btn-primary rounded-pill" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? "Saving…" : "Add application"}
             </button>
           </form>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchUsage } from "../api.js";
-import { ASSISTANT_USAGE_FOLDER, KIND_LABELS, usd } from "../costs.js";
+import { ASSISTANT_USAGE_FOLDER, KIND_LABELS, UNFILED_FOLDER, usd } from "../costs.js";
 
 // What Claude calls cost this month, against the monthly budget, and which
 // packages it went to. Months are UTC, like the stored timestamps.
@@ -127,6 +127,8 @@ export default function CostsPage() {
                         <td>
                           {p.folder === ASSISTANT_USAGE_FOLDER ? (
                             "✨ AI assistant"
+                          ) : p.folder === UNFILED_FOLDER ? (
+                            "🗑️ Deleted drafts and failed analyses"
                           ) : p.folder.startsWith("_skipped/") ? (
                             <Link to="/game">⛔ {p.company || p.folder} (skipped)</Link>
                           ) : (

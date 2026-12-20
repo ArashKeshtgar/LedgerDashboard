@@ -6,7 +6,7 @@ import { randomUUID } from "crypto";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { FileLockedError, writeFileAtomic } from "./csv.js";
-import { monthUsage, readUsage, recordUsage, summarize, usageCalls, usageRecord } from "./aiUsage.js";
+import { monthUsage, readUsage, recordUnfiled, recordUsage, summarize, usageCalls, usageRecord } from "./aiUsage.js";
 import { readPostings, similarTo } from "./similar.js";
 import { combineCoverLetterAndResume, combineCoverLetterAndResumeDocx } from "./combinePackage.js";
 import { ASSISTANT_MODEL, ASSISTANT_USAGE_FOLDER, askAssistant, ledgerSnapshot, validateAssistantRequest } from "./assistant.js";
@@ -16,7 +16,8 @@ import {
 } from "./rejections.js";
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
-import { BetError, betView, gameSummary, saveWinLine } from "./bets.js";
+import { bankView, checkBank, payoutFor, prizeFor, settleBet } from "./bank.js";
+import { BetError, betView, gameSummary, saveGameSettings } from "./bets.js";
 import { estimateSummary, saveEstimate, standingEstimate } from "./estimate.js";
 import { listSkipped, SKIPPED_DIR, skipApplication } from "./skipped.js";
 import { passwordMatches, createLoginLimiter, originGuard } from "./security.js";
@@ -108,7 +109,7 @@ export function createApp(cfg, deps = {}) {
   function sendError(res, err) {
     if (err instanceof FileLockedError) return res.status(423).json({ error: err.message });
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
-    if (err instanceof BetError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof BetError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
     if (err instanceof ContactValidationError) return res.status(400).json({ error: err.message });
     // A value the database refused (bad date, too long, duplicate, constraint).
@@ -448,9 +449,31 @@ export function createApp(cfg, deps = {}) {
   });
 
   // GET /api/game - the Analyze bets (bets.js) and how good the odds are.
-  const gameView = async () => ({
-    ...gameSummary(APPLICATIONS_DIR, await store.listApplications()),
-    nightly: estimateSummary(APPLICATIONS_DIR),
+  const gameView = async () => {
+    const rows = await withPipeline(await store.listApplications());
+    return {
+      ...gameSummary(APPLICATIONS_DIR, rows),
+      bank: bankView(APPLICATIONS_DIR, rows),
+      nightly: estimateSummary(APPLICATIONS_DIR),
+    };
+  };
+  const currentBank = async () => bankView(APPLICATIONS_DIR, await withPipeline(await store.listApplications()));
+  // One posting's bet, with its prize, and the odds before it's placed.
+  const postingBet = (row) => {
+    const { bet, odds } = betView(APPLICATIONS_DIR, row);
+    return {
+      bet: bet && { ...bet, prize: prizeFor(APPLICATIONS_DIR, row) },
+      odds: odds && { ...odds, payout: payoutFor(APPLICATIONS_DIR, odds.estimate) },
+    };
+  };
+
+  // GET /api/game/bank - just the weekly bank, shown beside the Analyze button.
+  app.get("/api/game/bank", async (req, res) => {
+    try {
+      res.json(await currentBank());
+    } catch (err) {
+      sendError(res, err);
+    }
   });
   app.get("/api/game", async (req, res) => {
     try {
@@ -460,10 +483,14 @@ export function createApp(cfg, deps = {}) {
     }
   });
 
-  // PUT /api/game - { line }: the score a bet has to reach to be won.
+  // PUT /api/game - { line?, budget?, cap? }: the score a bet has to reach,
+  // the weekly bank and the weekly real-money cap.
   app.put("/api/game", async (req, res) => {
     try {
-      saveWinLine(APPLICATIONS_DIR, req.body?.line);
+      const changes = Object.fromEntries(
+        ["line", "budget", "cap"].filter((k) => req.body?.[k] !== undefined).map((k) => [k, req.body[k]])
+      );
+      saveGameSettings(APPLICATIONS_DIR, changes);
       res.json(await gameView());
     } catch (err) {
       sendError(res, err);
@@ -506,7 +533,9 @@ export function createApp(cfg, deps = {}) {
       }
 
       const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, row.folder);
+      const paid = readUsage(folderPath);
       await store.deleteApplication(folder);
+      recordUnfiled(APPLICATIONS_DIR, paid);
       if (existsSync(folderPath)) rmSync(folderPath, { recursive: true, force: true });
 
       res.json({ deleted: true, folder });
@@ -555,7 +584,7 @@ export function createApp(cfg, deps = {}) {
 
       const calls = existsSync(folderPath) ? readUsage(folderPath) : [];
       const usage = { ...summarize(calls), list: calls };
-      res.json({ ...row, ...betView(APPLICATIONS_DIR, row), files, matchReport, interviewQuestions, postingText, analysis, usage });
+      res.json({ ...row, ...postingBet(row), files, matchReport, interviewQuestions, postingText, analysis, usage });
     } catch (err) {
       sendError(res, err);
     }
@@ -1047,7 +1076,10 @@ export function createApp(cfg, deps = {}) {
       try {
         return { ...normalizeAnalysis(message), usage, usages };
       } catch (err) {
-        if (!(err instanceof MalformedAnalysisError) || attempt >= 1) throw err;
+        if (!(err instanceof MalformedAnalysisError) || attempt >= 1) {
+          if (!folder) recordUnfiled(APPLICATIONS_DIR, usages);
+          throw err;
+        }
       }
     }
   }
@@ -1120,7 +1152,7 @@ export function createApp(cfg, deps = {}) {
   // same folder in rather than making a new one, so analyzing a posting twice
   // (or analyzing one already added by hand) can't silently fork into two
   // folders for the same job. Body: { company, role, postingText, location?,
-  // source?, posting_url?, model? }
+  // source?, posting_url?, model?, unlock? }
   app.post("/api/packages/analyze", async (req, res) => {
     try {
       const { company, role, postingText, location, source, posting_url } = req.body || {};
@@ -1129,7 +1161,9 @@ export function createApp(cfg, deps = {}) {
       }
 
       const model = requestedModel(req.body, "analyze");
+      const unlocked = checkBank(await currentBank(), req.body.unlock);
       const duplicate = findCompanyHistory(company);
+      const payout = payoutFor(APPLICATIONS_DIR, null);
       const analysis = await analyzePosting(model, company, role, postingText);
 
       const folder = await createApplicationRow({
@@ -1141,13 +1175,14 @@ export function createApp(cfg, deps = {}) {
       writeFileSync(path.join(APPLICATIONS_DIR, folder, "posting.txt"), postingText, "utf-8");
       for (const u of analysis.usages) recordUsage(resolveApplicationFolder(APPLICATIONS_DIR, folder), u);
       saveAnalysis(folder, analysis);
+      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked });
       const createdRow = await withPipelineFor(folder);
 
       res.json({
         ...analysis,
         id: createdRow.id,
         folder,
-        bet: betView(APPLICATIONS_DIR, createdRow).bet,
+        bet: postingBet(createdRow).bet,
         duplicate: duplicate
           ? { display: duplicate.display, applications: duplicate.applications || [] }
           : null,
@@ -1163,7 +1198,7 @@ export function createApp(cfg, deps = {}) {
   // was missing when it went out, which is what Stats correlates with
   // rejections. A variant already set is left alone (the build may rely on
   // it); a draft saved unscored gets its first one here.
-  // Body: { folder, model? }
+  // Body: { folder, model?, unlock? }
   app.post("/api/packages/reanalyze", async (req, res) => {
     try {
       const { folder } = req.body || {};
@@ -1183,7 +1218,10 @@ export function createApp(cfg, deps = {}) {
         return res.status(422).json({ error: "This application has no saved posting.txt to re-analyze" });
       }
 
+      const unlocked = checkBank(await currentBank(), req.body.unlock);
       const estimate = standingEstimate(folderPath);
+      const firstBet = estimate !== null || !existsSync(path.join(folderPath, "analysis.json"));
+      const payout = firstBet ? payoutFor(APPLICATIONS_DIR, estimate) : 0;
       const analysis = await analyzePosting(model, row.company, row.role, readFileSync(postingPath, "utf-8"), folder);
       await updateApplicationRowByFolder(folder, {
         match_score: analysis.match_score,
@@ -1193,11 +1231,12 @@ export function createApp(cfg, deps = {}) {
       });
       saveAnalysis(folder, analysis);
       if (estimate !== null) saveEstimate(folderPath, { score: estimate, analyzed: analysis.match_score });
+      settleBet(APPLICATIONS_DIR, { folder, score: analysis.match_score, usages: analysis.usages, payout, unlocked });
       const updated = await withPipelineFor(folder);
       res.json({
         ...analysis,
         previous: { match_score: row.match_score, gap_tags: row.gap_tags },
-        application: { ...updated, ...betView(APPLICATIONS_DIR, updated) },
+        application: { ...updated, ...postingBet(updated) },
       });
     } catch (err) {
       sendError(res, err);

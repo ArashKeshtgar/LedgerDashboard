@@ -1,8 +1,9 @@
 // The game: the nightly search scores a posting for free (the odds), and
 // clicking Analyze is the bet, because that call costs real money. It's won
 // when Claude's score reaches the win line, lost (money burned) when it
-// doesn't. Nothing is stored per bet: the score, the estimate and the cost
-// are already in each folder, so moving the line re-judges every bet.
+// doesn't. These statistics come from the score, estimate and cost already in
+// each folder, so moving the line re-judges every bet. The weekly bank, which
+// must not be refilled that way, keeps its own record (bank.js).
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import path from "path";
 import { readUsage } from "./aiUsage.js";
@@ -15,6 +16,10 @@ import { listSkipped, SKIPPED_DIR } from "./skipped.js";
 // raise the line from there, not lower it.
 export const MIN_WIN_LINE = 55;
 export const MAX_WIN_LINE = 95;
+// At 55 nearly every bet is won, which is no bet at all.
+export const DEFAULT_WIN_LINE = 70;
+export const DEFAULT_BUDGET = 2; // play credit a week, USD
+export const DEFAULT_CAP = 4; // real money a week on Analyze, USD
 const SETTINGS = path.join("_game", "settings.json");
 
 // Fewer similar postings than this say nothing about the odds.
@@ -34,21 +39,33 @@ const readJson = (file) => {
     return null;
   }
 };
+const validMoney = (n) => Number.isFinite(n) && n >= 0.1 && n <= 50;
 const validLine = (n) => Number.isInteger(n) && n >= MIN_WIN_LINE && n <= MAX_WIN_LINE;
 const money = (n) => Math.round(n * 10000) / 10000;
 
-export function readWinLine(applicationsDir) {
-  const line = readJson(path.join(applicationsDir, SETTINGS))?.win_line;
-  return validLine(line) ? line : MIN_WIN_LINE;
+export function readGameSettings(applicationsDir) {
+  const saved = readJson(path.join(applicationsDir, SETTINGS)) || {};
+  return {
+    line: validLine(saved.win_line) ? saved.win_line : DEFAULT_WIN_LINE,
+    budget: validMoney(saved.budget) ? saved.budget : DEFAULT_BUDGET,
+    cap: validMoney(saved.cap) ? saved.cap : DEFAULT_CAP,
+  };
 }
 
-export function saveWinLine(applicationsDir, line) {
+export const readWinLine = (applicationsDir) => readGameSettings(applicationsDir).line;
+
+// Only the given settings change.
+export function saveGameSettings(applicationsDir, changes) {
+  const { line, budget, cap } = { ...readGameSettings(applicationsDir), ...changes };
   if (!validLine(line)) {
     throw new BetError(`The win line must be a whole number from ${MIN_WIN_LINE} to ${MAX_WIN_LINE}`);
   }
+  if (!validMoney(budget) || !validMoney(cap)) {
+    throw new BetError("The weekly bank and the real-money cap must be between $0.10 and $50");
+  }
   const file = path.join(applicationsDir, SETTINGS);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileAtomic(file, JSON.stringify({ win_line: line }, null, 2));
+  writeFileAtomic(file, JSON.stringify({ win_line: line, budget, cap }, null, 2));
 }
 
 // The bet on one posting, or null while it was never analyzed. Analyzing it

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchGame, saveWinLine } from "../api.js";
+import { fetchGame, saveGame } from "../api.js";
 import { BetChip } from "../components/Bet.jsx";
 import { usd } from "../costs.js";
 
@@ -20,21 +20,25 @@ export default function GamePage() {
   const [game, setGame] = useState(null);
   const [error, setError] = useState(null);
   const [line, setLine] = useState("");
+  const [budget, setBudget] = useState("");
+  const [cap, setCap] = useState("");
   const [saving, setSaving] = useState(false);
 
   const show = (g) => {
     setGame(g);
     setLine(String(g.line));
+    setBudget(String(g.bank.budget));
+    setCap(String(g.bank.cap));
   };
   useEffect(() => {
     fetchGame().then(show).catch((e) => setError(e.message));
   }, []);
 
-  async function changeLine(value) {
+  async function change(changes) {
     setError(null);
     setSaving(true);
     try {
-      show(await saveWinLine(Number(value)));
+      show(await saveGame(changes));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -43,7 +47,8 @@ export default function GamePage() {
   }
 
   if (!game) return error ? <div className="alert alert-danger">{error}</div> : <div className="text-muted">Loading…</div>;
-  const { nightly } = game;
+  const { nightly, bank } = game;
+  const reset = new Date(bank.resetsAt).toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" });
 
   return (
     <div>
@@ -53,6 +58,52 @@ export default function GamePage() {
         money is burned if it doesn't.
       </div>
       {error && <div className="alert alert-danger py-2">{error}</div>}
+
+      <div className="card mb-4">
+        <div className="card-header">🏦 This week's bank — starts again {reset}</div>
+        <div className="card-body">
+          {bank.locked === "bank" && (
+            <div className="alert alert-warning py-2">🔒 The bank can't cover another Analyze (about {usd(bank.stake)}). You can still unlock a single bet from the posting's page.</div>
+          )}
+          {bank.locked === "cap" && (
+            <div className="alert alert-danger py-2">🔒 The real-money cap is reached. Analyze is closed until {reset}.</div>
+          )}
+          <div className="row g-3">
+            <Stat label="In the bank" value={usd(Math.max(0, bank.balance))} note={`started at ${usd(bank.budget)}`} />
+            <Stat label="Burned this week" value={usd(bank.burned)} note={`${bank.unlocks} unlock${bank.unlocks === 1 ? "" : "s"}`} />
+            <Stat label="Prizes paid" value={usd(bank.prizes)} note={bank.waiting ? `🎁 ${usd(bank.waiting)} waiting for you to apply` : null} />
+            <Stat label="💳 Real money on Analyze" value={usd(bank.realSpent)} note={`cap ${usd(bank.cap)}; charged win or lose`} />
+          </div>
+          <form
+            className="d-flex flex-wrap align-items-center gap-2 mt-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              change({ budget: Number(budget), cap: Number(cap) });
+            }}
+          >
+            <label htmlFor="bank-budget">Weekly bank $</label>
+            <input
+              id="bank-budget" type="number" className="form-control form-control-sm win-line-input"
+              min="0.1" max="50" step="0.05" required value={budget} onChange={(e) => setBudget(e.target.value)} disabled={saving}
+            />
+            <label htmlFor="bank-cap">Real-money cap $</label>
+            <input
+              id="bank-cap" type="number" className="form-control form-control-sm win-line-input"
+              min="0.1" max="50" step="0.05" required value={cap} onChange={(e) => setCap(e.target.value)} disabled={saving}
+            />
+            <button
+              type="submit" className="btn btn-sm btn-primary"
+              disabled={saving || (Number(budget) === bank.budget && Number(cap) === bank.cap)}
+            >
+              Save
+            </button>
+          </form>
+          <div className="text-muted small mt-2">
+            A lost bet burns its cost from the bank, a won one costs the bank nothing, and the prize is paid when you send
+            the application. The bank is play credit. Real money is counted on its own, and no prize raises its cap.
+          </div>
+        </div>
+      </div>
 
       <div className="card mb-4">
         <div className="card-body">
@@ -72,7 +123,7 @@ export default function GamePage() {
             className="d-flex flex-wrap align-items-center gap-2 mb-3"
             onSubmit={(e) => {
               e.preventDefault();
-              changeLine(line);
+              change({ line: Number(line) });
             }}
           >
             <label htmlFor="win-line">I win at</label>
@@ -83,7 +134,7 @@ export default function GamePage() {
             />
             <span>or higher</span>
             <button type="submit" className="btn btn-sm btn-primary" disabled={saving || Number(line) === game.line}>Save</button>
-            <span className="text-muted small">From {game.minLine} up. Every past bet is judged again by the new line.</span>
+            <span className="text-muted small">From {game.minLine} up. The statistics are judged again by the new line; the bank only uses it for new bets.</span>
           </form>
           <div className="table-responsive">
             <table className="table table-sm mb-0">

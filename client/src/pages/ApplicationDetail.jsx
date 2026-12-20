@@ -24,6 +24,7 @@ import SaveToPcButton from "../components/SaveToPcButton.jsx";
 import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
+import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
 import { BetChip, BetOdds, BetResult } from "../components/Bet.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
@@ -207,6 +208,7 @@ export default function ApplicationDetail() {
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeResult, setReanalyzeResult] = useState(null);
   const [reanalyzeError, setReanalyzeError] = useState(null);
+  const [bank, reloadBank] = useBank(app?.stage === "draft");
   const [followupPending, setFollowupPending] = useState(false);
   const [followupError, setFollowupError] = useState(null);
   const [editingField, setEditingField] = useState(null);
@@ -348,17 +350,20 @@ export default function ApplicationDetail() {
   // Gap tags are saved once, when the posting is first analyzed — evidence
   // added to the fact bank later doesn't reach them until this re-scores it.
   async function handleReanalyze() {
+    const unlock = unlockFor(bank);
+    if (unlock === null) return;
     setReanalyzeError(null);
     setReanalyzeResult(null);
     setReanalyzing(true);
     try {
-      const result = await reanalyzePackage(app.folder, analyzeModel);
+      const result = await reanalyzePackage(app.folder, analyzeModel, unlock);
       setApp((a) => ({ ...a, ...result.application, analysis: { ...a.analysis, source: "engine" } }));
       setReanalyzeResult(result);
     } catch (e) {
       setReanalyzeError(e.message);
     } finally {
       setReanalyzing(false);
+      reloadBank();
     }
   }
 
@@ -454,6 +459,9 @@ export default function ApplicationDetail() {
   const unscored = !app.variant;
   // Scored by the nightly search in its own session, not by the engine.
   const estimated = !unscored && app.analysis?.source === "nightly-estimate";
+  // The prize is paid once the application is sent, which can happen on this page.
+  const sent = (app.stageHistory || []).some((h) => h.stage === "applied");
+  const bet = app.bet?.prize ? { ...app.bet, prize: { ...app.bet.prize, paid: sent } } : app.bet;
   const offerBuild = !unscored && (!packageBuilt || showRebuild);
 
   const waitingKeys = new Set((stages.stages || []).filter((s) => s.waiting).map((s) => s.key));
@@ -490,17 +498,20 @@ export default function ApplicationDetail() {
                 : "📝 This package hasn't been sent yet — it won't show up on the Pipeline or count in Stats until you decide. Nothing gets built until you say so."}
             </span>
             <BetOdds odds={app.odds} />
+            <BankBar bank={bank} />
             <div className="d-flex flex-wrap align-items-center gap-2">
               <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={reanalyzing} />
               <button
                 type="button"
                 className={`btn btn-sm ${unscored ? "btn-primary" : "btn-outline-primary"}`}
-                disabled={reanalyzing || deleting || !!deciding}
+                disabled={reanalyzing || deleting || !!deciding || bank?.locked === "cap"}
                 title="Score this posting against today's fact bank (one Claude call — uses API credit)"
                 onClick={handleReanalyze}
               >
                 {reanalyzing
                   ? "Analyzing…"
+                  : bank?.locked === "bank"
+                  ? "🔓 Unlock and analyze (uses API credit)"
                   : unscored
                   ? "🤖 Analyze — score it (uses API credit)"
                   : estimated
@@ -777,7 +788,7 @@ export default function ApplicationDetail() {
               <div className="text-muted">{app.role}</div>
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2">
-              <BetChip bet={app.bet} />
+              <BetChip bet={bet} />
               <span className="badge bg-dark fs-6">{app.match_score}% match</span>
             </div>
           </div>

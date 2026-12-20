@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { FOLDER_A, FOLDER_B, fakeAnthropic, makeDataDir, startApp, testConfig } from "./fixture.js";
+import { bankView } from "../src/bank.js";
 import { importNextActionEstimates } from "../src/estimate.js";
 import { createCsvStore } from "../src/stores/csvStore.js";
 import { createSqlStore } from "../src/stores/sqlStore.js";
@@ -72,9 +73,12 @@ describe("the Analyze bet", () => {
     (await (await server.call("POST", "/api/packages/reanalyze", { body: { folder } })).json()).application;
   const detail = async (folder) => (await server.call("GET", `/api/applications/${folder}`)).json();
   const game = async () => (await server.call("GET", "/api/game")).json();
+  const settings = (body) => server.call("PUT", "/api/game", { body });
 
   it("shows the odds before Analyze and settles the bet after it", async () => {
     server = await start(testConfig(data.root), { anthropic: pricedClaude([70, 72, 50, 60, 54, 58]) });
+    expect((await game()).line).toBe(70);
+    await settings({ line: 55 });
     const folders = [];
     for (let i = 0; i < 6; i++) folders.push(await draft(62));
     expect(await detail(folders[0])).toMatchObject({ match_score: "62", bet: null, odds: { estimate: 62, line: 55, similar: 0 } });
@@ -84,7 +88,7 @@ describe("the Analyze bet", () => {
     for (const f of folders.slice(0, 5)) results.push((await analyze(f)).bet);
     expect(results.map((b) => b.won)).toEqual([true, true, false, true, false]);
     expect(results[0]).toMatchObject({ score: 70, estimate: 62, line: 55, usd: 0.012 });
-    expect((await detail(folders[5])).odds).toEqual({ estimate: 62, line: 55, range: 3, similar: 5, wins: 3 });
+    expect((await detail(folders[5])).odds).toEqual({ estimate: 62, line: 55, range: 3, similar: 5, wins: 3, payout: 0.75 });
     await analyze(folders[5]);
 
     const g = await game();
@@ -94,6 +98,7 @@ describe("the Analyze bet", () => {
 
   it("judges every bet by the win line, which only goes up from 55", async () => {
     server = await start(testConfig(data.root), { anthropic: pricedClaude([60]) });
+    await settings({ line: 55 });
     const folder = await draft(62);
     expect((await analyze(folder)).bet.won).toBe(true);
     for (const line of [54, 96, 60.5, "60", null]) {
@@ -124,6 +129,86 @@ describe("the Analyze bet", () => {
     await server.call("POST", "/api/pipeline-events", { body: { folder: FOLDER_A, stage: "applied" } });
     expect((await server.call("POST", `/api/applications/${FOLDER_A}/skip`)).status).toBe(409);
     expect((await server.call("POST", "/api/applications/nope/skip")).status).toBe(404);
+  });
+
+  const bank = async () => (await server.call("GET", "/api/game/bank")).json();
+  const send = (folder) => server.call("POST", "/api/pipeline-events", { body: { folder, stage: "applied" } });
+
+  it("burns a lost stake, returns a won one, and pays the prize only once sent", async () => {
+    server = await start(testConfig(data.root), { anthropic: pricedClaude([80, 60, 85]) });
+    expect(await bank()).toMatchObject({ budget: 2, cap: 4, balance: 2, realSpent: 0, locked: null });
+    const won = await draft(72);
+    // Nothing to judge the odds by yet: even money.
+    expect((await analyze(won)).bet).toMatchObject({ won: true, prize: { usd: 0.012, paid: false } });
+    expect(await bank()).toMatchObject({ balance: 2, waiting: 0.012, realSpent: 0.012 });
+    await analyze(await draft(65));
+    expect(await bank()).toMatchObject({ balance: 1.988, burned: 0.012, realSpent: 0.024 });
+
+    await send(won);
+    expect(await bank()).toMatchObject({ balance: 2, prizes: 0.012, waiting: 0, realSpent: 0.024 });
+    expect((await detail(won)).bet.prize).toEqual({ usd: 0.012, paid: true });
+    await server.call("POST", "/api/pipeline-events/undo", { body: { folder: won } });
+    expect((await bank()).balance).toBe(1.988);
+    // A lower line re-judges the statistics, never the bank.
+    await settings({ line: 55 });
+    expect((await game()).losses).toBe(0);
+    expect((await bank()).balance).toBe(1.988);
+  });
+
+  it("pays no second prize for analyzing the same posting again", async () => {
+    server = await start(testConfig(data.root), { anthropic: pricedClaude([80, 85]) });
+    const folder = await draft(72);
+    await analyze(folder);
+    await analyze(folder);
+    expect(await bank()).toMatchObject({ waiting: 0.012, realSpent: 0.024 });
+  });
+
+  it("locks an empty bank until unlocked, and the real-money cap for good", async () => {
+    let calls = 0;
+    const claude = pricedClaude([40, 40, 40, 80]);
+    const counted = { messages: { create: (r) => { calls++; return claude.messages.create(r); } } };
+    server = await start(testConfig(data.root), { anthropic: counted });
+    expect((await settings({ budget: 0.05 })).status).toBe(400);
+    const tiny = path.join(data.engine, "applications", "_game", "settings.json");
+    await settings({ budget: 0.1, cap: 0.1 });
+    expect(JSON.parse(readFileSync(tiny, "utf-8"))).toEqual({ win_line: 70, budget: 0.1, cap: 0.1 });
+
+    // Eight lost bets this week leave less than one stake in the bank.
+    const bets = path.join(data.engine, "applications", "_game", "bets.jsonl");
+    const lost = { at: new Date().toISOString(), folder: "gone", usd: 0.012, score: 40, line: 70, won: false, prize: 0 };
+    writeFileSync(bets, `${JSON.stringify(lost)}\n`.repeat(8));
+    expect((await bank()).locked).toBe("bank");
+    const folder = await draft(72);
+    const again = (body = {}) => server.call("POST", "/api/packages/reanalyze", { body: { folder, ...body } });
+    const refused = await again();
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).code).toBe("bank_empty");
+    expect((await server.call("POST", "/api/packages/analyze", { body: { company: "X", role: "Dev", postingText: "C#" } })).status).toBe(409);
+    expect(calls).toBe(0);
+    expect((await again({ unlock: true })).status).toBe(200);
+    expect(await bank()).toMatchObject({ unlocks: 1, realSpent: 0.012 });
+
+    // Deleting a draft doesn't give the real money back.
+    await server.call("DELETE", `/api/applications/${folder}`);
+    expect((await bank()).realSpent).toBe(0.012);
+    writeFileSync(path.join(data.engine, "applications", "_unfiled", "ai_usage.jsonl"),
+      JSON.stringify({ at: new Date().toISOString(), kind: "analyze", usd: 0.095 }) + "\n");
+    const other = await draft(72);
+    const capped = await server.call("POST", "/api/packages/reanalyze", { body: { folder: other, unlock: true } });
+    expect((await capped.json()).code).toBe("real_cap");
+    expect(calls).toBe(1);
+  });
+
+  it("starts a new bank every Monday; a prize counts in the week it was sent", () => {
+    const dir = path.join(data.engine, "applications");
+    mkdirSync(path.join(dir, "_game"), { recursive: true });
+    writeFileSync(path.join(dir, "_game", "bets.jsonl"), [
+      { at: new Date(2026, 11, 20, 23).toISOString(), folder: "a", usd: 0.1, won: true, prize: 0.2 },
+      { at: new Date(2026, 11, 20, 22).toISOString(), folder: "b", usd: 0.1, won: false, prize: 0 },
+    ].map((b) => JSON.stringify(b)).join("\n"));
+    const rows = [{ folder: "a", stageHistory: [{ stage: "applied", date: "2026-12-21" }] }];
+    expect(bankView(dir, rows, new Date(2026, 11, 20, 23, 30))).toMatchObject({ burned: 0.1, prizes: 0, balance: 1.9 });
+    expect(bankView(dir, rows, new Date(2026, 11, 21, 9))).toMatchObject({ burned: 0, prizes: 0.2, balance: 2.2 });
   });
 
   it("keeps the nightly estimate beside the Analyze score that replaced it", async () => {

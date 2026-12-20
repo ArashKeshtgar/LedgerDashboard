@@ -146,11 +146,11 @@ export async function askAssistant({ mode, question, history }) {
   return body;
 }
 
-export async function analyzePosting({ company, role, postingText, location, source, posting_url, model }) {
+export async function analyzePosting({ company, role, postingText, location, source, posting_url, model, unlock }) {
   const res = await fetch(`${API_BASE}/api/packages/analyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ company, role, postingText, location, source, posting_url, model }),
+    body: JSON.stringify({ company, role, postingText, location, source, posting_url, model, unlock }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Analysis failed (${res.status})`);
@@ -174,9 +174,11 @@ export async function deleteApplication(id) {
 // "Skip" on a draft: out of the list, but its folder, cost and score are kept.
 export const skipApplication = (id) => request("POST", `/api/applications/${encodeURIComponent(id)}/skip`);
 
-// The Analyze bets; saveWinLine returns the same, judged by the new line.
+// The Analyze bets and the weekly bank; saveGame({ line?, budget?, cap? })
+// returns the same with the new settings.
 export const fetchGame = () => request("GET", "/api/game");
-export const saveWinLine = (line) => request("PUT", "/api/game", { line });
+export const saveGame = (changes) => request("PUT", "/api/game", changes);
+export const fetchBank = () => request("GET", "/api/game/bank");
 
 export async function buildPackage(fields) {
   const res = await fetch(`${API_BASE}/api/packages/build`, {
@@ -203,11 +205,11 @@ export async function buildPackage(fields) {
 
 // Re-score a draft's saved posting against today's fact bank — its gap
 // tags were a snapshot from when it was first analyzed.
-export async function reanalyzePackage(folder, model) {
+export async function reanalyzePackage(folder, model, unlock = false) {
   const res = await fetch(`${API_BASE}/api/packages/reanalyze`, {
     method: "POST",
     headers: AI_HEADERS,
-    body: JSON.stringify({ folder, model }),
+    body: JSON.stringify({ folder, model, unlock }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Re-analyze failed (${res.status})`);

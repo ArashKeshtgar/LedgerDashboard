@@ -12,6 +12,7 @@ export function BetOdds({ odds }) {
           ? "Not enough similar postings yet to tell the odds"
           : `Odds ${pct}%: ${odds.wins} of ${odds.similar} postings scored within ${odds.range} points of this one won`}
       </span>
+      {odds.payout > 0 && <span>Prize if you win and apply: +{Math.round(odds.payout * 100)}% of the cost</span>}
     </div>
   );
 }
@@ -28,15 +29,19 @@ export function BetResult({ bet }) {
       {bet.estimate !== null && `Nightly ${bet.estimate} → `}Analyze {bet.score},{" "}
       {bet.score === bet.line ? "right on" : `${points(Math.abs(bet.score - bet.line))} ${bet.won ? "over" : "under"}`} your
       line of {bet.line}{cost}
+      {bet.prize && (
+        <div>🎁 {bet.prize.paid ? `Prize paid: ${usd(bet.prize.usd)}` : `${usd(bet.prize.usd)} prize is waiting: send this application to collect it`}</div>
+      )}
     </div>
   );
 }
 
 export function BetChip({ bet }) {
   if (!bet) return null;
+  const prize = bet.prize ? ` · 🎁 ${bet.prize.paid ? "+" : "waiting "}${usd(bet.prize.usd)}` : "";
   return (
     <span className={`chip ${bet.won ? "chip-success" : "chip-danger"}`} title={`Win line ${bet.line}`}>
-      {bet.won ? "🏆 Won" : "💸 Lost"}
+      {bet.won ? "🏆 Won" : "💸 Lost"}{prize}
     </span>
   );
 }

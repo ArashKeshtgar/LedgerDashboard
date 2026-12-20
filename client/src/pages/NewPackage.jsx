@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { analyzePosting, buildPackage, skipApplication } from "../api.js";
 import { TrackBadge } from "../components/TrackBadge.jsx";
 import { trackForVariant } from "../track.js";
+import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
 import { BetResult } from "../components/Bet.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { useAiModel } from "../aiModels.js";
@@ -35,6 +36,7 @@ export default function NewPackage() {
   const [analyzeModel, setAnalyzeModel] = useAiModel("analyze");
   const [buildModel, setBuildModel] = useAiModel("build");
   const [analysis, setAnalysis] = useState(null);
+  const [bank, reloadBank] = useBank();
   const [error, setError] = useState(null);
   const [errorDetails, setErrorDetails] = useState(null);
 
@@ -46,15 +48,19 @@ export default function NewPackage() {
       setError("Company, role and the posting text are all required.");
       return;
     }
+    const unlock = unlockFor(bank);
+    if (unlock === null) return;
     setError(null);
     setStep("analyzing");
     try {
-      const result = await analyzePosting({ ...form, model: analyzeModel });
+      const result = await analyzePosting({ ...form, model: analyzeModel, unlock });
       setAnalysis(result);
       setStep("analyzed");
     } catch (err) {
       setError(err.message);
       setStep("form");
+    } finally {
+      reloadBank();
     }
   }
 
@@ -191,9 +197,10 @@ export default function NewPackage() {
                 />
               </div>
 
+              <div className="mb-2"><BankBar bank={bank} /></div>
               <div className="d-flex flex-wrap align-items-center gap-2">
-                <button type="submit" className="btn btn-primary" disabled={step === "analyzing"}>
-                  {step === "analyzing" ? "Analyzing…" : "Analyze"}
+                <button type="submit" className="btn btn-primary" disabled={step === "analyzing" || bank?.locked === "cap"}>
+                  {step === "analyzing" ? "Analyzing…" : bank?.locked === "bank" ? "🔓 Unlock and analyze" : "Analyze"}
                 </button>
                 <ModelPicker kind="analyze" value={analyzeModel} onChange={setAnalyzeModel} disabled={step === "analyzing"} />
               </div>

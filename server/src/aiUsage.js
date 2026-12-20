@@ -3,7 +3,7 @@
 // is the one place a release never overwrites (release.ps1 ships the engine
 // files but excludes applications/), and the server log, which held these
 // numbers before, is wiped on every container restart.
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "fs";
 import path from "path";
 
 export const USAGE_FILE = "ai_usage.jsonl";
@@ -51,6 +51,17 @@ export function recordUsage(folderPath, records) {
   const lines = (Array.isArray(records) ? records : [records]).filter(Boolean);
   if (!lines.length || !existsSync(folderPath)) return;
   appendFileSync(path.join(folderPath, USAGE_FILE), lines.map((r) => JSON.stringify(r) + "\n").join(""), "utf-8");
+}
+
+// Paid calls with no application left to file them under (a deleted draft, an
+// analysis that failed before its draft existed): the money was spent all the
+// same, so the totals and the weekly cap keep counting it.
+export const UNFILED_FOLDER = "_unfiled";
+export function recordUnfiled(applicationsDir, records) {
+  if (!records.filter(Boolean).length) return;
+  const dir = path.join(applicationsDir, UNFILED_FOLDER);
+  mkdirSync(dir, { recursive: true });
+  recordUsage(dir, records);
 }
 
 export function readUsage(folderPath) {

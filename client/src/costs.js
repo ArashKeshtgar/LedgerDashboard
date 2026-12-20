@@ -12,3 +12,6 @@ export const KIND_LABELS = {
 // Where the assistant's calls are filed (server/src/assistant.js) — not an
 // application, so it has no page to link to.
 export const ASSISTANT_USAGE_FOLDER = "_assistant";
+
+// Paid calls of deleted drafts and failed analyses (server/src/aiUsage.js).
+export const UNFILED_FOLDER = "_unfiled";

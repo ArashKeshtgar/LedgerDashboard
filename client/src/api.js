@@ -315,3 +315,25 @@ export async function fetchNightlyReport(date) {
   if (!res.ok) throw new Error(`Failed to load the report (${res.status})`);
   return res.json();
 }
+
+export async function fetchNightlySettings() {
+  const res = await fetch(`${API_BASE}/api/nightly/settings`);
+  if (!res.ok) throw new Error(`Failed to load the search settings (${res.status})`);
+  return res.json();
+}
+
+// Throws an Error carrying `errors` (one message per bad field) on a 400.
+export async function saveNightlySettings(settings, baseUpdatedAt) {
+  const res = await fetch(`${API_BASE}/api/nightly/settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ settings, base_updated_at: baseUpdatedAt }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(body.error || `Failed to save (${res.status})`);
+    err.errors = body.errors || [];
+    throw err;
+  }
+  return body;
+}

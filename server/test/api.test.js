@@ -1376,4 +1376,49 @@ describe("AI assistant", () => {
     expect((await server.call("POST", "/api/assistant", { body: { mode: "brief" }, headers: ai })).status).toBe(502);
   });
 });
+
+describe("nightly search settings", () => {
+  const get = async () => (await server.call("GET", "/api/nightly/settings")).json();
+  const put = (settings, base_updated_at) => server.call("PUT", "/api/nightly/settings", { body: { settings, base_updated_at } });
+
+  it("starts from the defaults, saves a change and keeps a history", async () => {
+    server = await start(testConfig(data.root));
+    const first = await get();
+    expect(first).toMatchObject({ custom: false, updated_at: null, history: [] });
+    expect(first.settings).toEqual(first.defaults);
+
+    const changed = { ...first.settings, thresholds: { dev: 60, it: 70 }, sites: { ...first.settings.sites, jobbank: false } };
+    const res = await put(changed, null);
+    expect(res.status).toBe(200);
+    const saved = await get();
+    expect(saved).toMatchObject({ custom: true, settings: { thresholds: { dev: 60 }, sites: { jobbank: false } } });
+    expect(saved.history).toHaveLength(1);
+    expect(existsSync(path.join(data.engine, "daily", "nightly_settings.json"))).toBe(true);
+
+    // A save based on the old version is refused instead of overwriting.
+    expect((await put(first.settings, null)).status).toBe(409);
+  });
+
+  it("refuses bad values with one message per field", async () => {
+    server = await start(testConfig(data.root));
+    const { settings } = await get();
+    const bad = {
+      ...settings,
+      thresholds: { dev: 120, it: 70 },
+      sites: { linkedin: false, indeed: false, ziprecruiter: false, jobbank: false },
+      title_priority: [],
+      linkedin: { ...settings.linkedin, ai_dev_query: "two\nlines" },
+    };
+    const res = await put(bad, null);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.errors).toEqual(expect.arrayContaining([
+      "Developer threshold must be a whole number from 0 to 100.",
+      "Turn on at least one site.",
+      "Title priority needs at least 1 item.",
+      "LinkedIn AI developer search must be one line.",
+    ]));
+    expect((await get()).custom).toBe(false);
+  });
+});
 });

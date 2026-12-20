@@ -279,6 +279,8 @@ export default function NightlyPage() {
     <div>
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h2 className="h4 mb-0">🌙 Nightly search</h2>
+        <div className="d-flex gap-2">
+        <Link to="/nightly/settings" className="btn btn-sm btn-outline-primary">⚙️ Search settings</Link>
         <div className="btn-group btn-group-sm">
           {RANGES.map((n) => (
             <button
@@ -290,6 +292,7 @@ export default function NightlyPage() {
               {n} days
             </button>
           ))}
+        </div>
         </div>
       </div>
       <p className="text-muted small mb-4">

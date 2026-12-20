@@ -15,6 +15,7 @@ import {
   groupRejections, isReviewed, postingKey, readRejections, readReviewed, REVIEWED_FILE, weeklyTrend,
 } from "./rejections.js";
 import { isNightlyDate, nightlyRuns, nightlyTotals, readNightlyReport } from "./nightly.js";
+import { DEFAULT_SETTINGS, SettingsValidationError, readSettings, readSettingsHistory, saveSettings } from "./nightlySettings.js";
 import { isSafeFolderName, resolveApplicationFolder, UnsafeFolderError } from "./paths.js";
 import { attachPipeline, FOLLOWUP_KEY } from "./pipeline.js";
 import { bankView, checkBank, guessFor, guessSummary, payoutFor, prizeFor, readGuess, settleBet } from "./bank.js";
@@ -651,6 +652,31 @@ export function createApp(cfg, deps = {}) {
       const runs = nightlyRuns(DAILY_DIR, await withPipeline(await store.listApplications()), { days });
       res.json({ runs, totals: nightlyTotals(runs) });
     } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // GET /api/nightly/settings - what the nightly search should do (the task
+  // reads this at the start of each run); the defaults are its old rules.
+  // Registered before /api/nightly/:date/... so "settings" is never a date.
+  app.get("/api/nightly/settings", (req, res) => {
+    try {
+      res.json({ ...readSettings(DAILY_DIR), defaults: DEFAULT_SETTINGS, history: readSettingsHistory(DAILY_DIR, 10) });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // PUT /api/nightly/settings { settings, base_updated_at } - the whole object;
+  // 409 if it changed since the page loaded it.
+  app.put("/api/nightly/settings", (req, res) => {
+    try {
+      mkdirSync(DAILY_DIR, { recursive: true });
+      const { settings, base_updated_at } = req.body || {};
+      res.json(saveSettings(DAILY_DIR, settings, base_updated_at));
+    } catch (err) {
+      if (err instanceof SettingsValidationError) return res.status(400).json({ error: err.message, errors: err.errors });
+      if (err.status === 409) return res.status(409).json({ error: err.message });
       sendError(res, err);
     }
   });

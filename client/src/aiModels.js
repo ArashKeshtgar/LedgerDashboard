@@ -1,33 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchAiModels } from "./api.js";
 
-// What the pickers offer. The ids must match AI_MODELS in server/src/app.js.
-// The costs are averages from the ledger's own usage records (2026-12-19);
-// the Opus ones come from only a few calls.
-export const AI_MODELS = [
-  { id: "claude-sonnet-5", name: "Sonnet 5", cost: { analyze: "$0.05", build: "$0.11" } },
-  { id: "claude-opus-5-5", name: "Opus 5.5", cost: { analyze: "$0.15", build: "$0.44" } },
-];
+// The model list comes from the server (GET /api/ai/models, built by
+// server/src/ai/modelPolicy.js), so there is no second copy to keep in step.
+// Loaded once per page load and shared by every picker.
+let modelsPromise = null;
+function loadModels() {
+  if (!modelsPromise) {
+    modelsPromise = fetchAiModels().catch((err) => {
+      modelsPromise = null; // try again on the next picker that mounts
+      throw err;
+    });
+  }
+  return modelsPromise;
+}
 
-// Keep in step with DEFAULT_MODELS in server/src/app.js.
-const DEFAULT_MODELS = { analyze: "claude-sonnet-5", build: "claude-opus-5-5" };
+// { canPick, models: [{ id, name, cost }], defaults } or null while loading.
+export function useAiModels() {
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadModels()
+      .then((data) => live && setInfo(data))
+      .catch(() => {}); // no picker; requests go out with no model and the server picks
+    return () => {
+      live = false;
+    };
+  }, []);
+  return info;
+}
 
 const storageKey = (kind) => `aiModel.${kind}`;
 
 function savedModel(kind) {
   try {
-    const id = localStorage.getItem(storageKey(kind));
-    if (AI_MODELS.some((m) => m.id === id)) return id;
+    return localStorage.getItem(storageKey(kind));
   } catch {
-    // storage blocked: fall through to the default
+    return null; // storage blocked
   }
-  return DEFAULT_MODELS[kind];
 }
 
 // The model picked for "analyze" or "build", remembered in this browser.
+// null until the list has loaded (or when this user can't pick): a request
+// with no model gets the server's choice.
 export function useAiModel(kind) {
-  const [model, setModel] = useState(() => savedModel(kind));
+  const info = useAiModels();
+  const [picked, setPicked] = useState(() => savedModel(kind));
+  let model = null;
+  if (info?.canPick) {
+    model = info.models.some((m) => m.id === picked) ? picked : info.defaults[kind];
+  }
   const pick = (id) => {
-    setModel(id);
+    setPicked(id);
     try {
       localStorage.setItem(storageKey(kind), id);
     } catch {

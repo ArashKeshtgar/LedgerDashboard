@@ -5,6 +5,8 @@ import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, unlink
 import { randomUUID } from "crypto";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
+import { AiGateway, MissingApiKeyError } from "./ai/aiGateway.js";
+import { UnknownModelError } from "./ai/modelPolicy.js";
 import { FileLockedError, writeFileAtomic } from "./csv.js";
 import { monthUsage, readUsage, recordUnfiled, recordUsage, summarize, usageCalls, usageRecord } from "./aiUsage.js";
 import { readPostings, similarTo } from "./similar.js";
@@ -52,37 +54,15 @@ const BUILD_TIMEOUT_MS = 180_000;
 // usually comes back well-formed.
 class MalformedAnalysisError extends Error {}
 
-// The two models the dashboard's pickers offer for analyze and build. Opus 5.5
-// always thinks and rejects a forced tool_choice, so it gets "auto" (the
-// prompts name the one tool to call), an explicit effort (its default is
-// medium) and room for the thinking in max_tokens.
-const AI_MODELS = {
-  "claude-sonnet-5": (tool, maxTokens) => ({
-    model: "claude-sonnet-5",
-    max_tokens: maxTokens,
-    tool_choice: { type: "tool", name: tool },
-  }),
-  "claude-opus-5-5": (tool) => ({
-    model: "claude-opus-5-5",
-    max_tokens: 16000,
-    output_config: { effort: "high" },
-    tool_choice: { type: "auto" },
-  }),
-};
+// Who is asking. Every signed-in request is the owner until multi-user
+// lands; then this reads the user's role from the session.
+function roleOf(req) {
+  return "owner";
+}
 
-// Used when a request names no model (a script, an old open tab). Analyze is
-// on Sonnet because a re-analyze on Opus averaged $0.149 against $0.047.
-// Keep in step with DEFAULT_MODELS in client/src/aiModels.js.
-const DEFAULT_MODELS = { analyze: "claude-sonnet-5", build: "claude-opus-5-5" };
-
-class UnknownModelError extends Error {}
-
-// The model a request asks for, or a 400: an unknown id must not reach the
-// API, and must not silently become a different (maybe pricier) model.
-function requestedModel(body, kind) {
-  const model = body?.model ?? DEFAULT_MODELS[kind];
-  if (typeof model === "string" && Object.hasOwn(AI_MODELS, model)) return model;
-  throw new UnknownModelError(`Unknown model. Use one of: ${Object.keys(AI_MODELS).join(", ")}`);
+// The model a request asks for (owner) or gets (guest); 400 on an unknown id.
+function requestedModel(gateway, req, kind) {
+  return gateway.modelFor(kind, { role: roleOf(req), requested: req.body?.model });
 }
 
 export function createApp(cfg, deps = {}) {
@@ -100,6 +80,9 @@ export function createApp(cfg, deps = {}) {
   // the first is still rendering would race on the same output files.
   const buildsInFlight = new Set();
 
+  // Every Claude call goes through this (see ai/aiGateway.js).
+  const ai = deps.ai || new AiGateway({ apiKey: cfg.anthropicApiKey, client: deps.anthropic || null });
+
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
@@ -113,6 +96,7 @@ export function createApp(cfg, deps = {}) {
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
     if (err instanceof BetError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
+    if (err instanceof MissingApiKeyError) return res.status(503).json({ error: err.message });
     if (err instanceof ContactValidationError) return res.status(400).json({ error: err.message });
     // A value the database refused (bad date, too long, duplicate, constraint).
     if (isStoreValidationError(err)) return res.status(400).json({ error: `Invalid value: ${err.message}` });
@@ -771,6 +755,12 @@ export function createApp(cfg, deps = {}) {
     }
   });
 
+  // GET /api/ai/models - the models the Analyze/Build pickers offer this
+  // user, with average costs and defaults. A guest gets canPick: false.
+  app.get("/api/ai/models", (req, res) => {
+    res.json(ai.policy.describe(roleOf(req)));
+  });
+
   // GET /api/gap-tags - the standard gap-tag dictionary (key -> description)
   app.get("/api/gap-tags", (req, res) => {
     try {
@@ -781,14 +771,6 @@ export function createApp(cfg, deps = {}) {
       sendError(res, err);
     }
   });
-
-  function anthropicClient() {
-    if (deps.anthropic) return deps.anthropic;
-    if (!cfg.anthropicApiKey) {
-      throw new Error("ANTHROPIC_API_KEY is not set on the server (see server/.env.example)");
-    }
-    return new Anthropic({ apiKey: cfg.anthropicApiKey });
-  }
 
   // --- Resume Engine (Claude judgment + build.py/validate.py rendering) ----
   // See JobSearch/Resume_Engine_Plan.md. Deliberately two-stage: /analyze is
@@ -1076,9 +1058,8 @@ export function createApp(cfg, deps = {}) {
     // A dictionary description can go stale when a gap is closed (mongodb-nosql
     // said "all relational" after ReBiomed added MongoDB facts, and the model
     // trusted the description over the facts) — so the facts are ranked first.
-    const client = anthropicClient();
     const request = {
-      ...AI_MODELS[model]("submit_analysis", 4096),
+      ...ai.requestFor(model, "submit_analysis", 4096),
       system: cachedSystem(
         "You are scoring how well a job posting matches a candidate, using ONLY the facts " +
         "listed below — never invent experience, numbers or skills not in this list. " +
@@ -1118,7 +1099,7 @@ export function createApp(cfg, deps = {}) {
     // re-click. The second call reads the cached system prompt (~10% price).
     const usages = [];
     for (let attempt = 0; ; attempt++) {
-      const message = await client.messages.create(request);
+      const message = await ai.createMessage(request);
       logUsage(attempt ? "analyze-retry" : "analyze", message);
       const usage = usageRecord(folder ? "reanalyze" : "analyze", message, request.model);
       usages.push(usage);
@@ -1168,7 +1149,7 @@ export function createApp(cfg, deps = {}) {
     if (input.error) return res.status(400).json({ error: input.error });
     let client;
     try {
-      client = anthropicClient();
+      client = ai.client;
     } catch (err) {
       return res.status(503).json({ error: err.message });
     }
@@ -1212,7 +1193,7 @@ export function createApp(cfg, deps = {}) {
         return res.status(400).json({ error: "company, role and postingText are required" });
       }
 
-      const model = requestedModel(req.body, "analyze");
+      const model = requestedModel(ai, req, "analyze");
       const guess = readGuess(req.body.guess);
       const unlocked = checkBank(await currentBank(), req.body.unlock);
       const duplicate = findCompanyHistory(company);
@@ -1256,7 +1237,7 @@ export function createApp(cfg, deps = {}) {
   app.post("/api/packages/reanalyze", async (req, res) => {
     try {
       const { folder } = req.body || {};
-      const model = requestedModel(req.body, "analyze");
+      const model = requestedModel(ai, req, "analyze");
       if (!(await findLedgerRow(folder))) {
         return res.status(404).json({ error: `Unknown folder: ${folder}` });
       }
@@ -1370,7 +1351,7 @@ export function createApp(cfg, deps = {}) {
           .json({ error: "folder, company, role, postingText and base_variant are required" });
       }
 
-      const model = requestedModel(req.body, "build");
+      const model = requestedModel(ai, req, "build");
       const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, folder);
       if (!existsSync(folderPath)) {
         return res.status(404).json({
@@ -1392,9 +1373,8 @@ export function createApp(cfg, deps = {}) {
         )
         .join("\n");
 
-      const client = anthropicClient();
       const request = {
-        ...AI_MODELS[model]("submit_package", 16000),
+        ...ai.requestFor(model, "submit_package", 16000),
         system: cachedSystem(
           "You are building a tailored job application package using ONLY the fact bank below. " +
           "Reply only by calling the submit_package tool, exactly once. " +
@@ -1458,7 +1438,7 @@ export function createApp(cfg, deps = {}) {
       let generated;
       let validation;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const message = await client.messages.create(request);
+        const message = await ai.createMessage(request);
         logUsage("build", message);
         recordUsage(folderPath, usageRecord(attempt ? "build-repair" : "build", message, request.model));
         if (message.stop_reason === "refusal") {

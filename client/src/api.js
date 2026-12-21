@@ -41,6 +41,14 @@ export async function fetchApplication(id) {
   return res.json();
 }
 
+// The Analyze/Build models this user may pick, with costs and defaults
+// (the server's ModelPolicy owns the list).
+export async function fetchAiModels() {
+  const res = await fetch(`${API_BASE}/api/ai/models`);
+  if (!res.ok) throw new Error(`Failed to load AI models (${res.status})`);
+  return res.json();
+}
+
 export async function fetchGapTags() {
   const res = await fetch(`${API_BASE}/api/gap-tags`);
   if (!res.ok) throw new Error(`Failed to load gap tags (${res.status})`);

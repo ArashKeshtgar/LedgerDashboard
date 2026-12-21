@@ -636,6 +636,19 @@ describe("resume engine", () => {
     expect(anthropic.calls).toHaveLength(before);
   }, 30_000);
 
+  it("lists the owner's picker models and answers 503 when no API key is set", async () => {
+    server = await start(testConfig(data.root));
+    const models = await (await server.call("GET", "/api/ai/models")).json();
+    expect(models.canPick).toBe(true);
+    expect(models.models.map((m) => m.id)).toEqual(["claude-sonnet-5", "claude-opus-5-5"]);
+    expect(models.defaults).toEqual({ analyze: "claude-sonnet-5", build: "claude-opus-5-5" });
+    const res = await server.call("POST", "/api/packages/analyze", {
+      body: { company: "Initech", role: "Dev", postingText: "C#" },
+    });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/ANTHROPIC_API_KEY/);
+  });
+
   it("analyze drops a closed gap slug even when the model ignores the prompt", async () => {
     writeFileSync(
       path.join(data.engine, "gap_tags.yml"),

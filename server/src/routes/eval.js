@@ -2,8 +2,8 @@
 // accuracy report of the model's scores against those labels.
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import path from "path";
-import { isSafeFolderName } from "./paths.js";
-import { DEFAULT_THRESHOLD, LABELS, evaluate } from "./evaluation.js";
+import { isSafeFolderName } from "../paths.js";
+import { DEFAULT_THRESHOLD, LABELS, evaluate } from "../evaluation.js";
 
 const LABEL_FILE = "eval_label.json";
 const MAX_NOTE = 500;

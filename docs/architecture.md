@@ -1,0 +1,54 @@
+# Server architecture
+
+The Express server is split into layers. Each layer may use the ones below it, never the ones above.
+
+```
+routes/     HTTP only: read the request, call a service, send the answer
+http/       cross-cutting middleware: login, the AI spending gate, errors, roles
+services/   what the app does: ledger rows, analysis, the game, gap tags, fact bank
+domain/     rules with no I/O (role families)
+ai/         every Claude call: AiGateway, ModelPolicy, prompt helpers
+stores/     the data store: CSV files or SQL Server, same interface
+```
+
+`src/app.js` is the composition root. It builds every service once, in `createContext`, and passes that one `ctx` object to each router's `register…Routes(app, ctx)`. Tests swap pieces through `deps`: `store`, `anthropic`, `ai`, `roleFamilies`, `engineGit`.
+
+## Where things live
+
+| Need | File |
+|---|---|
+| Rows with stage + role family; creating a row | `services/ledgerService.js` |
+| Scoring a posting (Claude call, checks, `analysis.json`) | `services/analysisService.js` |
+| Gap dictionary, aliases, closed-gap filter | `services/gapTags.js` |
+| Fact bank and which facts a variant may use | `services/factBank.js` |
+| Bets, bank, a posting's bet | `services/gameService.js` |
+| Engine folder paths | `services/enginePaths.js` |
+| Which model a user gets | `ai/modelPolicy.js` |
+| Role families (`role_families.yml`) | `domain/roleFamilies.js` |
+
+## Routers
+
+| File | Routes |
+|---|---|
+| `reference.js` | motivation, ai/models, role-families, gap-tags |
+| `pipeline.js` | pipeline-stages, pipeline-events (+ followup, undo) |
+| `applications.js` | applications CRUD, skip, similar, files |
+| `game.js` | game, game/bank |
+| `reports.js` | usage, usage/calls, funnel |
+| `nightly.js` | nightly runs, settings, reports, rejections |
+| `assistant.js` | assistant (behind the AI gate) |
+| `packages.js` | analyze, reanalyze, build (behind the AI gate) |
+| `recruiters.js` | recruiters, candidates, lookups |
+| `truth.js`, `eval.js`, `interviews.js` | Truth Bank, Evaluation, Interviews pages |
+
+## Order that matters
+
+- `installAuth` runs before every router.
+- `installAiGate` runs before `assistant.js` and `packages.js`.
+- In `recruiters.js`, `/recruiters/lookups` is registered before `/recruiters/:id`.
+- In `nightly.js`, `/nightly/settings` is registered before `/nightly/:date/report`.
+
+## Next
+
+- `buildPackage` in `routes/packages.js` still writes the response itself. It should become a `PackageBuilder` service that returns a result.
+- `roleOf` in `http/roles.js` always says "owner" until multi-user lands.

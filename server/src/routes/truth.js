@@ -5,14 +5,14 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "fs";
 import path from "path";
 import { dump as dumpYaml, load as loadYaml } from "js-yaml";
-import { runProcess, findPython } from "./process.js";
-import { isSafeFolderName } from "./paths.js";
-import { createEngineGit } from "./engineGit.js";
-import { computeHealth } from "./health.js";
+import { runProcess, findPython } from "../process.js";
+import { isSafeFolderName } from "../paths.js";
+import { createEngineGit } from "../engineGit.js";
+import { computeHealth } from "../health.js";
 import {
   TruthBankError, bankFingerprint, deleteFact, factRefs, gapStatus, mergeGap, readFacts, readGaps,
   saveFact, saveGap, sectionOf,
-} from "./truthBank.js";
+} from "../truthBank.js";
 
 const INSPECT_TIMEOUT_MS = 60_000;
 const RESUME_RE = /Resume\.docx$/i;

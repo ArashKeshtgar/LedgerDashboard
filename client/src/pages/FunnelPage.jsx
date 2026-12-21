@@ -148,6 +148,13 @@ export default function FunnelPage() {
         </div>
       </div>
 
+      {data.byFamily?.length > 0 && (
+        <BreakdownTable
+          title="By role family"
+          rows={data.byFamily}
+          note="Every track, IT support included. Families and their title words: server/role_families.yml."
+        />
+      )}
       <BreakdownTable
         title="By source"
         rows={data.bySource}

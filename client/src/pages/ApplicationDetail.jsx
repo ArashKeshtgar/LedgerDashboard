@@ -788,7 +788,14 @@ export default function ApplicationDetail() {
               <h4 className="mb-0 page-title">
                 {app.company} <TrackBadge track={trackOf(app)} always />
               </h4>
-              <div className="text-muted">{app.role}</div>
+              <div className="text-muted">
+                {app.role}
+                {app.familyName && (
+                  <span className="badge text-bg-light border ms-2" title="Role family (server/role_families.yml)">
+                    {app.familyName}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2">
               <BetChip bet={bet} />

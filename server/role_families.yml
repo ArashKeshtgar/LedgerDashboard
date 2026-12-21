@@ -1,0 +1,78 @@
+# Role families: jobs that are really the same job under different titles.
+# One list for the whole app: the funnel counts replies per family, each
+# application gets a family, and the nightly search reads the titles to
+# search for (GET /api/role-families).
+#
+# A role title is checked against the families IN THIS ORDER and gets the
+# first one whose `match` words appear in it as whole words (case ignored).
+# `variant: itsupport` also puts a row in that family whatever its title.
+# The order and words follow the funnel analysis of 2026-12-06
+# (JobSearch/engine/analysis/funnel_analysis_2026-12-06.sql), plus
+# Automation (Search_Patterns.md 3.0-B) and the Integration titles of
+# Layers_8020_2026-12-14.md.
+#
+# `titles`: what to search for and what counts as this family on a job card.
+# `search: false`: never searched (a family the search gate refuses).
+
+- id: it_support
+  name: IT Support
+  track: it
+  variant: itsupport
+  match: [help desk, helpdesk, service desk, desktop support, it support, technical support,
+          support analyst, support specialist, technician]
+  titles: [Help Desk Analyst, IT Support Specialist, Service Desk Analyst, Desktop Support Technician,
+           Application Support Analyst]
+
+- id: integration
+  name: Integration
+  track: dev
+  match: [integration, integrations, api developer, interface developer, interface analyst, interfaces,
+          edi, middleware, hl7, fhir]
+  titles: [Integration Developer, Integration Engineer, Integration Analyst, Integration Specialist,
+           API Developer, Interface Developer, EDI Developer, Middleware Developer, HL7 Integration Analyst]
+
+- id: automation
+  name: Automation (software)
+  track: dev
+  match: [test automation, automation engineer, automation developer, qa automation, sdet,
+          automation tester, software engineer in test]
+  titles: [Test Automation Engineer, QA Automation Engineer, SDET, Automation Engineer Python,
+           Software Automation Engineer]
+
+- id: sql_data
+  name: SQL / Data
+  track: dev
+  match: [sql, database, data, bi, etl, report, reports, reporting, analytics]
+  titles: [SQL Developer, SQL Server Developer, Database Developer, ETL Developer]
+
+- id: full_stack
+  name: Full Stack
+  track: dev
+  match: [full stack, full-stack, fullstack]
+  titles: [Full Stack Developer .NET]
+
+- id: dotnet_backend
+  name: .NET / Backend
+  track: dev
+  match: [.net, c#, dotnet, asp.net, backend, back end, back-end]
+  titles: [.NET Developer, C# Developer, Backend Developer .NET]
+
+- id: power_platform
+  name: Power Platform / D365
+  track: dev
+  search: false
+  match: [power platform, power apps, power automate, dynamics, d365, crm]
+  titles: []
+
+- id: applications
+  name: Applications / Business
+  track: dev
+  match: [application, applications, business]
+  titles: [Application Developer, Clinical Applications Analyst]
+
+- id: generic
+  name: Generic Software Dev
+  track: dev
+  fallback: true
+  match: []
+  titles: [Software Engineer]

@@ -649,6 +649,16 @@ describe("resume engine", () => {
     expect((await res.json()).error).toMatch(/ANTHROPIC_API_KEY/);
   });
 
+  it("lists the role families and labels each application with one", async () => {
+    server = await start(testConfig(data.root));
+    const { families } = await (await server.call("GET", "/api/role-families")).json();
+    expect(families.find((f) => f.id === "integration").titles).toContain("API Developer");
+    const rows = await (await server.call("GET", "/api/applications")).json();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(families.map((f) => f.id)).toContain(r.family);
+    expect((await (await server.call("GET", "/api/funnel")).json()).byFamily).toBeInstanceOf(Array);
+  });
+
   it("analyze drops a closed gap slug even when the model ignores the prompt", async () => {
     writeFileSync(
       path.join(data.engine, "gap_tags.yml"),

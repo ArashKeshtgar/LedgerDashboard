@@ -78,6 +78,7 @@ export function outcomeOf(row, now = new Date()) {
     week: weekOf(String(sentDate).slice(0, 10)),
     age,
     track: row.track || "dev",
+    family: row.familyName || "Unclassified",
     source: normalizeSource(row.source),
     band: scoreBand(row.match_score),
     screen, interview, offer, rejected, silent,
@@ -208,6 +209,8 @@ export function buildFunnel(rows, now = new Date(), { samples = 20000 } = {}) {
     totals: total,
     it: tally(outcomes.filter((o) => o.track === "it")),
     bySource: groupBy(dev, "source").sort((a, b) => b.sent - a.sent),
+    // Every track: IT support is a family of its own here.
+    byFamily: groupBy(outcomes, "family").sort((a, b) => b.sent - a.sent),
     byBand: ["65+", "55–64", "< 55", "no score"]
       .map((k) => ({ key: k, ...tally(dev.filter((o) => o.band === k)) }))
       .filter((b) => b.sent),

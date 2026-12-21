@@ -7,6 +7,7 @@ import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { AiGateway, MissingApiKeyError } from "./ai/aiGateway.js";
 import { UnknownModelError } from "./ai/modelPolicy.js";
+import { RoleFamilies } from "./domain/roleFamilies.js";
 import { FileLockedError, writeFileAtomic } from "./csv.js";
 import { monthUsage, readUsage, recordUnfiled, recordUsage, summarize, usageCalls, usageRecord } from "./aiUsage.js";
 import { readPostings, similarTo } from "./similar.js";
@@ -82,6 +83,10 @@ export function createApp(cfg, deps = {}) {
 
   // Every Claude call goes through this (see ai/aiGateway.js).
   const ai = deps.ai || new AiGateway({ apiKey: cfg.anthropicApiKey, client: deps.anthropic || null });
+
+  // Which role family each application belongs to (server/role_families.yml).
+  // Read once at start: a broken file stops the server instead of mislabelling.
+  const roleFamilies = deps.roleFamilies || RoleFamilies.load(cfg.roleFamiliesPath);
 
   const app = express();
   app.disable("x-powered-by");
@@ -200,7 +205,10 @@ export function createApp(cfg, deps = {}) {
 
   async function withPipeline(rows) {
     const [events, stages] = await Promise.all([store.listEvents(), store.loadStages()]);
-    return attachPipeline(rows, events, stages);
+    return attachPipeline(rows, events, stages).map((r) => {
+      const family = roleFamilies.classify(r);
+      return { ...r, family: family.id, familyName: family.name };
+    });
   }
 
   async function withPipelineFor(folder) {
@@ -759,6 +767,12 @@ export function createApp(cfg, deps = {}) {
   // user, with average costs and defaults. A guest gets canPick: false.
   app.get("/api/ai/models", (req, res) => {
     res.json(ai.policy.describe(roleOf(req)));
+  });
+
+  // GET /api/role-families - the role families in match order, with the
+  // titles the nightly search looks for (server/role_families.yml).
+  app.get("/api/role-families", (req, res) => {
+    res.json({ families: roleFamilies.toJSON() });
   });
 
   // GET /api/gap-tags - the standard gap-tag dictionary (key -> description)

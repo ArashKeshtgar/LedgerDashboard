@@ -106,6 +106,7 @@ export function loadConfig(env = process.env) {
     // Inside server/ so the Docker image (COPY server) always carries it —
     // at the repo root it was left out and the daily line silently vanished.
     motivationPath: path.resolve(__dirname, "../motivation.yml"),
+    roleFamiliesPath: path.resolve(__dirname, "../role_families.yml"),
     store,
     db: {
       server: env.DB_SERVER || "localhost",

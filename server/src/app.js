@@ -9,6 +9,7 @@
 import express from "express";
 import { existsSync } from "fs";
 import path from "path";
+import { createEngineGit } from "./engineGit.js";
 import { AiGateway } from "./ai/aiGateway.js";
 import { RoleFamilies } from "./domain/roleFamilies.js";
 import { installAiGate } from "./http/aiGate.js";
@@ -19,6 +20,7 @@ import { AnalysisService } from "./services/analysisService.js";
 import { enginePaths } from "./services/enginePaths.js";
 import { GameService } from "./services/gameService.js";
 import { GapTags } from "./services/gapTags.js";
+import { ProfileService } from "./services/profileService.js";
 import { LedgerService } from "./services/ledgerService.js";
 import { registerApplicationRoutes } from "./routes/applications.js";
 import { registerAssistantRoutes } from "./routes/assistant.js";
@@ -28,6 +30,7 @@ import { registerInterviewRoutes } from "./routes/interviews.js";
 import { registerNightlyRoutes } from "./routes/nightly.js";
 import { registerPackageRoutes } from "./routes/packages.js";
 import { registerPipelineRoutes } from "./routes/pipeline.js";
+import { registerProfileRoutes } from "./routes/profile.js";
 import { registerRecruiterRoutes } from "./routes/recruiters.js";
 import { registerReferenceRoutes } from "./routes/reference.js";
 import { registerReportRoutes } from "./routes/reports.js";
@@ -50,6 +53,8 @@ function createContext(cfg, deps) {
   const ledger = new LedgerService({ store, roleFamilies, applicationsDir: paths.applications });
   const gapTags = new GapTags({ gapTagsPath: paths.gapTags, gapAliasesPath: paths.gapAliases });
 
+  const profile = new ProfileService({ paths, git: deps.engineGit || createEngineGit(paths.engine) });
+
   return {
     cfg,
     deps,
@@ -59,7 +64,8 @@ function createContext(cfg, deps) {
     roleFamilies,
     ledger,
     gapTags,
-    analysis: new AnalysisService({ ai, gapTags, paths }),
+    profile,
+    analysis: new AnalysisService({ ai, gapTags, paths, profile }),
     game: new GameService({ ledger, applicationsDir: paths.applications }),
     sendError: createErrorSender(cfg),
     // Folders currently being built — a second build of the same folder while
@@ -88,6 +94,7 @@ export function createApp(cfg, deps = {}) {
   registerGameRoutes(app, ctx);
   registerReportRoutes(app, ctx);
   registerNightlyRoutes(app, ctx);
+  registerProfileRoutes(app, ctx);
 
   // Routes that call Claude sit behind the spending gate.
   installAiGate(app, cfg);

@@ -22,7 +22,7 @@ const BULLET_FACT_PREFIXES = new Set(["proj", "exp"]);
 // education) are ever selected as a resume bullet — see build.py's
 // SECTION_ANCHORS, which is the other half of this contract.
 // A fact tagged only.<variant> belongs to a section that exists in that
-// variant's template alone (e.g. the Shiraz IT role in resume_itsupport),
+// variant's template alone (e.g. an old IT role in resume_itsupport),
 // so offering it to another variant would only produce a build.py error.
 export function selectableFactIds(facts, variant) {
   return Object.values(facts)
@@ -33,7 +33,7 @@ export function selectableFactIds(facts, variant) {
 }
 
 // Every employment role (a role_header fact under exp.*) that this
-// variant's template shows, as its section prefix ("exp.dena", ...).
+// variant's template shows, as its section prefix ("exp.acme", ...).
 export function requiredRolePrefixes(facts, variant) {
   return Object.values(facts)
     .filter((f) => f.id.startsWith("exp.") && (f.tags || []).includes("role_header"))
@@ -41,19 +41,9 @@ export function requiredRolePrefixes(facts, variant) {
     .map((f) => f.id.split(".").slice(0, 2).join("."));
 }
 
-// Bullets every résumé of a variant must carry, whatever the posting.
-// exp.ctdi.test_automation is the candidate's only Canadian technical
-// experience, yet the model left it out of about half the developer
-// résumés built after it was added (22 of 49, 2026-11-25 to 2026-12-14),
-// so Arash made it mandatory for developer résumés (2026-12-14).
-export function requiredFactIds(facts, variant) {
-  const ids = variant === "itsupport" ? [] : ["exp.ctdi.test_automation"];
-  return ids.filter((id) => facts[id] || Object.values(facts).some((f) => f.id === id));
-}
-
 // Skill facts eligible for this build's TECHNICAL SKILLS section: shared
 // lines, lines tagged for the chosen base_variant, and "pool" lines
-// (conditional on an exp.tarashe bullet also being selected — validate.py
+// (conditional on a matching bullet also being selected — validate.py
 // warns, doesn't block, if one's picked without its matching bullet).
 // "excluded" facts (dropped Perl/C) are never offered — the model can't
 // select what isn't in the enum, same structural guarantee as bullets.

@@ -1,0 +1,41 @@
+# A starting point for engine/profile.yml: one person's résumé rules, in any
+# profession. Copy it into the engine folder and edit it; the experience
+# itself goes in facts/. Read by src/domain/resumeProfile.js.
+
+# id = the template name: templates/resume_<id>.docx
+resume_types:
+  - id: hospital_nursing
+    name: Hospital nursing
+  - id: clinic_admin
+    name: Clinic administration
+    # Optional: when Analyze should choose this type, and what to score against.
+    use_for: clinic coordinator, medical office and patient intake roles
+    score_against: the skill.admin_* facts
+    # Optional: bullets that always come first under their role.
+    # lead_with: [exp.city_clinic.scheduling]
+    # Optional: extra instructions for this type of résumé.
+    guidance: >-
+      This is an ADMINISTRATION resume: lead with scheduling, records and
+      patient communication, and frame clinical work as a plus.
+
+# Bullets a résumé must carry whatever the posting. No `types` = all of them.
+always_include:
+  - facts: [exp.city_hospital.charge_nurse]
+    types: [hospital_nursing]
+    reason: the candidate's only leadership experience
+    word_toward: leading a shift, training, patient safety
+
+# Facts that must never reach a résumé (nor Analyze).
+never_include: []
+
+timeline:
+  # Optional: a job that is off-topic but explains a gap.
+  # bridge:
+  #   fact: exp.warehouse.description
+  #   label: the warehouse role between two nursing jobs
+  # Older roles that get exactly one bullet each.
+  single_bullet_roles: []
+
+skills:
+  core: every shared line
+  conditional: []

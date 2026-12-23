@@ -5,6 +5,7 @@ import { MissingApiKeyError } from "../ai/aiGateway.js";
 import { UnknownModelError } from "../ai/modelPolicy.js";
 import { BetError } from "../bets.js";
 import { ContactValidationError } from "../contact.js";
+import { ResumeProfileError } from "../domain/resumeProfile.js";
 import { FileLockedError } from "../csv.js";
 import { UnsafeFolderError } from "../paths.js";
 import { isStoreValidationError } from "../stores/sqlStore.js";
@@ -18,6 +19,8 @@ export function createErrorSender(cfg) {
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
     if (err instanceof BetError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
+    // Says which line of profile.yml to fix; holds no server paths.
+    if (err instanceof ResumeProfileError) return res.status(500).json({ error: err.message });
     if (err instanceof MissingApiKeyError) return res.status(503).json({ error: err.message });
     if (err instanceof ContactValidationError) return res.status(400).json({ error: err.message });
     // A value the database refused (bad date, too long, duplicate, constraint).

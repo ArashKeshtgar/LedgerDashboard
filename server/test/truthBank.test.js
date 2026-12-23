@@ -233,7 +233,7 @@ describe("truth bank API", () => {
     run("init", "-q");
     run("config", "user.email", "t@example.com");
     run("config", "user.name", "Test");
-    run("add", "facts", "gap_tags.yml");
+    run("add", "facts", "gap_tags.yml", "profile.yml");
     run("commit", "-q", "-m", "baseline");
     return run;
   };

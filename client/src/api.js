@@ -345,3 +345,28 @@ export async function saveNightlySettings(settings, baseUpdatedAt) {
   }
   return body;
 }
+
+// The Settings page: résumé rules plus the choices its pickers offer.
+export async function fetchProfile() {
+  const res = await fetch(`${API_BASE}/api/profile`);
+  const body = await res.json().catch(() => ({}));
+  // The server's message says what is wrong with profile.yml.
+  if (!res.ok) throw new Error(body.error || `Failed to load the settings (${res.status})`);
+  return body;
+}
+
+// Throws an Error carrying `errors` (every broken rule) on a 400.
+export async function saveProfile(profile, baseVersion) {
+  const res = await fetch(`${API_BASE}/api/profile`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile, base_version: baseVersion }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(body.error || `Failed to save (${res.status})`);
+    err.errors = body.errors || [];
+    throw err;
+  }
+  return body;
+}

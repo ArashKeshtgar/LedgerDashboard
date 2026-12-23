@@ -8,7 +8,6 @@ import { resolveApplicationFolder } from "../paths.js";
 import { readPostings, similarTo } from "../similar.js";
 import { skipApplication } from "../skipped.js";
 import { readGapAliases, resolveGapAliases } from "../truthBank.js";
-import { BASE_VARIANTS } from "../services/analysisService.js";
 import { toGapTagList } from "../services/gapTags.js";
 
 export function registerApplicationRoutes(app, ctx) {
@@ -38,9 +37,11 @@ export function registerApplicationRoutes(app, ctx) {
       if (!company || !role) {
         return res.status(400).json({ error: "company and role are required" });
       }
-      const variants = BASE_VARIANTS;
-      if (variant && !variants.includes(variant)) {
-        return res.status(400).json({ error: `variant must be one of ${variants.join(", ")}` });
+      if (variant) {
+        const variants = ctx.profile.load().typeIds;
+        if (!variants.includes(variant)) {
+          return res.status(400).json({ error: `variant must be one of ${variants.join(", ")}` });
+        }
       }
       const { kept: tags, dropped: droppedClosedGaps } = withoutClosedGaps(toGapTagList(gap_tags));
 

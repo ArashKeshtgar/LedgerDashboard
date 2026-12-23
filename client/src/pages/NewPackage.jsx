@@ -224,6 +224,7 @@ export default function NewPackage() {
                 <span className="text-muted small">
                   base template: {analysis.base_variant}{" "}
                   <TrackBadge track={trackForVariant(analysis.base_variant)} always />
+                  {" · "}<Link to="/settings">Résumé settings</Link>
                 </span>
               </div>
               <div className="mb-3"><BetResult bet={analysis.bet} /></div>

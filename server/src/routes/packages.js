@@ -18,7 +18,7 @@ import { findPython, runProcess } from "../process.js";
 import { readFacts } from "../truthBank.js";
 import { findCompanyHistory } from "../services/companies.js";
 import {
-  loadFactBank as readFactBank, requiredFactIds, requiredRolePrefixes, selectableFactIds, selectableSkillIds,
+  loadFactBank as readFactBank, requiredRolePrefixes, selectableFactIds, selectableSkillIds,
 } from "../services/factBank.js";
 import { toGapTagList } from "../services/gapTags.js";
 
@@ -138,7 +138,7 @@ export function registerPackageRoutes(app, ctx) {
 
   // fact_id is a real enum of the fact bank's bullet-eligible facts, so the
   // model is structurally unable to invent an id the guardian would reject.
-  function buildPlanTool(facts, variant) {
+  function buildPlanTool(facts, profile, variant) {
     return {
       name: "submit_package",
       description: "Submit the full application package content.",
@@ -164,15 +164,7 @@ export function registerPackageRoutes(app, ctx) {
           skill_ids: {
             type: "array",
             items: { type: "string", enum: selectableSkillIds(facts, variant) },
-            description:
-              "Which TECHNICAL SKILLS lines to include, in display order. Text is pulled " +
-              "verbatim from the fact bank, never rewritten, so pick lines rather than word " +
-              "them. Default to including every core line (skill.languages plus this " +
-              "variant's own Azure/Databases/Web/Practices/Tools lines) — dropping one just " +
-              "because a single posting didn't mention it throws away a fully-verified skill " +
-              "for no reason. Only add skill.his_extras, skill.db_change_management or " +
-              "skill.office_interop_automation when a matching exp.tarashe.* bullet is also " +
-              "selected below — they're the Skills-section half of that bullet, not standalone.",
+            description: profile.skillsDescription(),
             minItems: 1,
           },
           match_report_markdown: { type: "string" },
@@ -216,7 +208,8 @@ export function registerPackageRoutes(app, ctx) {
         });
       }
 
-      const facts = loadFactBank();
+      const profile = ctx.profile.load();
+      const facts = profile.visibleFacts(loadFactBank());
       const factDetail = Object.values(facts)
         .filter((f) => !(f.tags || []).includes("excluded"))
         .map((f) =>
@@ -245,29 +238,8 @@ export function registerPackageRoutes(app, ctx) {
           "SKILLS lines to include via skill_ids — that text is used exactly as written in the " +
           "fact bank, never rewritten, so just choose and order the lines. Pick 3-5 bullets per relevant " +
           "project/role section — do not use every fact, and omit a project/role entirely if it " +
-          "has no relevant facts for this posting. EXCEPTION: always include exp.ctdi.description " +
-          "(the Material Handler bridge role) regardless of relevance — it explains an otherwise " +
-          "unexplained employment gap on the timeline, which matters more than topical fit here. " +
-          "The same holds for EVERY employment role (exp.nmb, exp.dena, exp.tarashe, exp.eram, " +
-          "exp.sepid): never omit a role, because a missing role reads as a hole in the timeline. " +
-          "Give each at least one bullet (3-5 for the ones relevant to this posting; exactly one " +
-          "each for exp.nmb, exp.eram and exp.sepid). Only project sections may be omitted.\n\n" +
-          (base_variant === "itsupport"
-            ? "This is an IT SUPPORT resume: lead with the exp.dena.it_* bullets (4-6 of them) and " +
-              "the skill.it_* lines, and include the exp.shiraz role (2007-2011 IT support at a " +
-              "Sepid System reseller) with 2-3 of its bullets. Total hands-on IT support " +
-              "experience is about 5 years (2007-2011 plus 2022-2023): say at most '5+ years' of IT " +
-              "support, never more. Frame development work as a plus (scripting, SQL, knowing how " +
-              "applications fail), include at most 1-2 short project sections, and never claim a " +
-              "certification — the candidate has none.\n\n"
-            : "") +
-          (requiredFactIds(facts, base_variant).length
-            ? "ALSO ALWAYS include these bullets under their role, whatever the posting, because " +
-              "they are the candidate's only Canadian technical experience: " +
-              requiredFactIds(facts, base_variant).join(", ") +
-              ". Word them toward the posting (testing, automation, Python, diagnosing failures, " +
-              "verifying results) but keep the facts.\n\n"
-            : "") +
+          "has no relevant facts for this posting. " + profile.timelineRule(facts) + "\n\n" +
+          profile.typeRules(base_variant, facts) +
           "FACT BANK (JSON lines):\n" + factDetail,
           caveats
             ? "The candidate has real gaps for this posting — address them honestly in the " +
@@ -282,7 +254,7 @@ export function registerPackageRoutes(app, ctx) {
               `Job posting:\n${postingText}`,
           },
         ],
-        tools: [buildPlanTool(facts, base_variant)],
+        tools: [buildPlanTool(facts, profile, base_variant)],
       };
 
       // Guardian check BEFORE anything is written to disk. A rejected package
@@ -326,8 +298,8 @@ export function registerPackageRoutes(app, ctx) {
         const missingRoles = requiredRolePrefixes(facts, base_variant).filter(
           (prefix) => !(generated.bullets || []).some((b) => (b.fact_id || "").startsWith(`${prefix}.`))
         );
-        const missingRequired = requiredFactIds(facts, base_variant).filter(
-          (id) => !(generated.bullets || []).some((b) => b.fact_id === id)
+        const missingRequired = profile.missingRequired(
+          base_variant, facts, new Set((generated.bullets || []).map((b) => b.fact_id))
         );
         validation = missingFields.length
           ? {
@@ -352,9 +324,14 @@ export function registerPackageRoutes(app, ctx) {
           ? {
               status: 1,
               stdout:
-                `ERROR: required bullet(s) missing from the résumé: ${missingRequired.join(", ")} — ` +
-                "these must always be included under their role (the candidate's only Canadian " +
-                "technical experience); add them and send the whole package again\n",
+                missingRequired
+                  .map(
+                    ({ facts: ids, reason }) =>
+                      `ERROR: required bullet(s) missing from the résumé: ${ids.join(", ")} — ` +
+                      `these must always be included under their role (${reason}); ` +
+                      "add them and send the whole package again\n"
+                  )
+                  .join(""),
             }
           : await runProcess(python, [path.join(ENGINE_DIR, "validate.py"), planPath], {
               timeoutMs: cfg.validateTimeoutMs ?? VALIDATE_TIMEOUT_MS,

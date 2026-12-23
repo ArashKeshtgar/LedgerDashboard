@@ -6,7 +6,7 @@ The Express server is split into layers. Each layer may use the ones below it, n
 routes/     HTTP only: read the request, call a service, send the answer
 http/       cross-cutting middleware: login, the AI spending gate, errors, roles
 services/   what the app does: ledger rows, analysis, the game, gap tags, fact bank
-domain/     rules with no I/O (role families)
+domain/     rules with no I/O (role families, the résumé profile)
 ai/         every Claude call: AiGateway, ModelPolicy, prompt helpers
 stores/     the data store: CSV files or SQL Server, same interface
 ```
@@ -24,6 +24,8 @@ stores/     the data store: CSV files or SQL Server, same interface
 | Bets, bank, a posting's bet | `services/gameService.js` |
 | Engine folder paths | `services/enginePaths.js` |
 | Which model a user gets | `ai/modelPolicy.js` |
+| One person's résumé rules (`engine/profile.yml`; example in `server/profile.example.yml`) | `domain/resumeProfile.js` |
+| Showing, checking and saving those rules (Settings page) | `services/profileService.js` |
 | Role families (`role_families.yml`) | `domain/roleFamilies.js` |
 
 ## Routers
@@ -36,6 +38,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | `game.js` | game, game/bank |
 | `reports.js` | usage, usage/calls, funnel |
 | `nightly.js` | nightly runs, settings, reports, rejections |
+| `profile.js` | profile (Settings page) |
 | `assistant.js` | assistant (behind the AI gate) |
 | `packages.js` | analyze, reanalyze, build (behind the AI gate) |
 | `recruiters.js` | recruiters, candidates, lookups |

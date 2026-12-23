@@ -117,6 +117,7 @@ export default function Navbar() {
                 <span className={`badge rounded-pill ms-1 ${health.error ? "bg-danger" : "bg-warning text-dark"}`}>{alerts}</span>
               )}
             </Link>
+            <Link className={linkClass("/settings")} to="/settings">Settings</Link>
             {passwordRequired && (
               <button
                 type="button"

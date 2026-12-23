@@ -12,6 +12,8 @@ export function enginePaths(jobsearchDir) {
     facts: path.join(engine, "facts"),
     gapTags: path.join(engine, "gap_tags.yml"),
     gapAliases: path.join(engine, "gap_aliases.yml"),
+    profile: path.join(engine, "profile.yml"),
+    templates: path.join(engine, "templates"),
     companies: path.join(engine, "companies.yml"),
   });
 }

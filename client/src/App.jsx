@@ -25,6 +25,7 @@ import GamePage from "./pages/GamePage.jsx";
 import InterviewsPage from "./pages/InterviewsPage.jsx";
 import NightlyPage from "./pages/NightlyPage.jsx";
 import NightlySettingsPage from "./pages/NightlySettingsPage.jsx";
+import SettingsPage from "./pages/SettingsPage.jsx";
 
 export default function App() {
   return (
@@ -57,6 +58,7 @@ export default function App() {
                 <Route path="/health" element={<HealthPage />} />
                 <Route path="/costs" element={<CostsPage />} />
                 <Route path="/eval" element={<EvalPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
               </Routes>
             </div>
           </main>

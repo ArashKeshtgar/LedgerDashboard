@@ -1,7 +1,7 @@
 // Scoring a posting against the fact bank: the Claude call, the checks on
 // what comes back, and analysis.json next to the posting. Shared by
-// /api/packages/analyze, /api/packages/reanalyze and (the tool's variant
-// list, saveAnalysis) POST /api/applications.
+// /api/packages/analyze, /api/packages/reanalyze and (save) POST
+// /api/applications.
 import { writeFileSync } from "fs";
 import path from "path";
 import { cachedSystem, logUsage } from "../ai/prompting.js";
@@ -20,7 +20,7 @@ export class MalformedAnalysisError extends Error {}
 // the model sometimes dropped gap_tags, or put the gap_tags array inside
 // the `gaps` string, so the row was saved with no tags. Strict mode doesn't
 // allow minimum/maximum, so normalizeAnalysis clamps match_score instead.
-export const ANALYZE_TOOL = {
+export const analyzeTool = (profile) => ({
   name: "submit_analysis",
   description: "Submit the match analysis for this job posting against the candidate's fact bank.",
   strict: true,
@@ -30,11 +30,8 @@ export const ANALYZE_TOOL = {
     properties: {
       base_variant: {
         type: "string",
-        enum: ["dotnet_azure", "powerplatform", "itsupport"],
-        description:
-          "Which base resume template fits this posting better. Use itsupport for IT support, " +
-          "help desk, service desk, desktop support and IT technician roles (score those against " +
-          "the exp.dena.it_* and skill.it_* facts, not against developer skills).",
+        enum: profile.typeIds,
+        description: profile.typeChoiceDescription(),
       },
       match_score: { type: "integer", description: "0-100." },
       recommendation: { type: "string", enum: ["apply", "apply_with_caveats", "skip"] },
@@ -59,10 +56,7 @@ export const ANALYZE_TOOL = {
     },
     required: ["base_variant", "match_score", "recommendation", "reasoning", "gaps", "gap_tags"],
   },
-};
-
-// The résumé templates a posting can be scored for.
-export const BASE_VARIANTS = ANALYZE_TOOL.input_schema.properties.base_variant.enum;
+});
 
 // Strict mode checks the shape, not where the text went: the model has
 // closed `reasoning` early and written the rest of the call into it as
@@ -130,8 +124,9 @@ export function normalizeAnalysis(message, withoutClosedGaps) {
 }
 
 export class AnalysisService {
-  constructor({ ai, gapTags, paths }) {
+  constructor({ ai, gapTags, paths, profile }) {
     this.ai = ai;
+    this.profile = profile;
     this.gapTags = gapTags;
     this.paths = paths;
   }
@@ -171,7 +166,8 @@ export class AnalysisService {
   async analyze(model, company, role, postingText, folder = null) {
     const { ai } = this;
     const APPLICATIONS_DIR = this.paths.applications;
-    const facts = loadFactBank(this.paths.facts);
+    const profile = this.profile.load();
+    const facts = profile.visibleFacts(loadFactBank(this.paths.facts));
     const factSummary = Object.values(facts)
       .filter((f) => !(f.tags || []).includes("excluded"))
       .map((f) => `- ${f.id} [${f.strength}]: ${f.claim.trim().replace(/\s+/g, " ")}`)
@@ -221,7 +217,7 @@ export class AnalysisService {
       messages: [
         { role: "user", content: `Job posting for ${role} at ${company}:\n\n${postingText}` },
       ],
-      tools: [ANALYZE_TOOL],
+      tools: [analyzeTool(profile)],
     };
     // A leaked-fields reply failed three clicks in a row on 2026-12-14 and
     // then came back fine, so one automatic retry saves the human the

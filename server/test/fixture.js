@@ -35,6 +35,13 @@ export function makeDataDir() {
     path.join(engine, "pipeline_stages.yml"),
     "stages:\n  - key: draft\n  - key: applied\n    waiting: true\nterminal:\n  - key: rejected\n"
   );
+  writeFileSync(
+    path.join(engine, "profile.yml"),
+    "resume_types:\n  - { id: dotnet_azure, name: .NET }\n  - { id: powerplatform, name: Power Platform }\n" +
+      "  - { id: itsupport, name: IT Support }\n" +
+      "always_include:\n  - facts: [exp.ctdi.test_automation]\n    types: [dotnet_azure, powerplatform]\n" +
+      "    reason: the only local experience\n"
+  );
   writeFileSync(path.join(engine, "gap_tags.yml"), "etl-ssis: ETL with SSIS\n");
   writeFileSync(
     path.join(engine, "facts", "projects.yml"),

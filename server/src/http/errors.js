@@ -8,6 +8,7 @@ import { ContactValidationError } from "../contact.js";
 import { ResumeProfileError } from "../domain/resumeProfile.js";
 import { FileLockedError } from "../csv.js";
 import { UnsafeFolderError } from "../paths.js";
+import { PackageBuildError } from "../services/packageBuilder.js";
 import { isStoreValidationError } from "../stores/sqlStore.js";
 
 // Maps known error types to status codes; everything else is a 500. In
@@ -18,6 +19,7 @@ export function createErrorSender(cfg) {
     if (err instanceof FileLockedError) return res.status(423).json({ error: err.message });
     if (err instanceof UnsafeFolderError) return res.status(400).json({ error: err.message });
     if (err instanceof BetError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
+    if (err instanceof PackageBuildError) return res.status(err.status).json({ error: err.message, ...err.extra });
     if (err instanceof UnknownModelError) return res.status(400).json({ error: err.message });
     // Says which line of profile.yml to fix; holds no server paths.
     if (err instanceof ResumeProfileError) return res.status(500).json({ error: err.message });

@@ -20,6 +20,7 @@ import { AnalysisService } from "./services/analysisService.js";
 import { enginePaths } from "./services/enginePaths.js";
 import { GameService } from "./services/gameService.js";
 import { GapTags } from "./services/gapTags.js";
+import { PackageBuilder } from "./services/packageBuilder.js";
 import { ProfileService } from "./services/profileService.js";
 import { LedgerService } from "./services/ledgerService.js";
 import { registerApplicationRoutes } from "./routes/applications.js";
@@ -67,10 +68,8 @@ function createContext(cfg, deps) {
     profile,
     analysis: new AnalysisService({ ai, gapTags, paths, profile }),
     game: new GameService({ ledger, applicationsDir: paths.applications }),
+    packages: new PackageBuilder({ ai, cfg, gapTags, ledger, paths, profile }),
     sendError: createErrorSender(cfg),
-    // Folders currently being built — a second build of the same folder while
-    // the first is still rendering would race on the same output files.
-    buildsInFlight: new Set(),
   };
 }
 

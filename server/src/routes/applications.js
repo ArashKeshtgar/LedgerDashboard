@@ -11,7 +11,7 @@ import { readGapAliases, resolveGapAliases } from "../truthBank.js";
 import { toGapTagList } from "../services/gapTags.js";
 
 export function registerApplicationRoutes(app, ctx) {
-  const { store, sendError, buildsInFlight } = ctx;
+  const { store, sendError, packages } = ctx;
   const { applications: APPLICATIONS_DIR, gapAliases: GAP_ALIASES_PATH } = ctx.paths;
   const { findLedgerRow, withPipeline, withPipelineFor, createApplicationRow } = ctx.ledger;
   const { withoutClosedGaps } = ctx.gapTags;
@@ -118,7 +118,7 @@ export function registerApplicationRoutes(app, ctx) {
       const row = (await findLedgerRow(folder)) && (await withPipelineFor(folder));
       if (!row) return res.status(404).json({ error: "Not found" });
       if (row.stage !== "draft") return res.status(409).json({ error: "Only drafts can be skipped — this one was already sent" });
-      if (buildsInFlight.has(folder)) {
+      if (packages.isBuilding(folder)) {
         return res.status(409).json({ error: "A build is running for this application" });
       }
       await skipApplication(store, APPLICATIONS_DIR, row);
@@ -141,7 +141,7 @@ export function registerApplicationRoutes(app, ctx) {
       const folder = req.params.id;
       const row = await findLedgerRow(folder);
       if (!row) return res.status(404).json({ error: "Not found" });
-      if (buildsInFlight.has(folder)) {
+      if (packages.isBuilding(folder)) {
         return res.status(409).json({ error: "A build is running for this application" });
       }
 

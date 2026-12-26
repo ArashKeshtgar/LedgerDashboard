@@ -1104,6 +1104,29 @@ tr.fact-highlight > td {
   margin-bottom: 12px;
 }
 .wx-title { font-weight: 600; font-size: 0.95rem; letter-spacing: -0.01em; }
+.wx-toggle {
+  border: 0;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.wx-toggle:hover { background: var(--wx-card-hover); }
+.wx-chevron { display: inline-block; color: var(--wx-text-3); transition: transform 0.2s; }
+.wx-closed .wx-chevron { transform: rotate(-90deg); }
+.wx-closed .wx-head { margin-bottom: 0; }
+/* Slides between 0 and the content's own height. The 4px of padding leaves
+   room for the selected day's ring, which the clipping would cut off. */
+.wx-body { display: grid; grid-template-rows: 1fr; margin: -4px; transition: grid-template-rows 0.25s ease; }
+.wx-closed .wx-body { grid-template-rows: 0fr; margin-block: 0; }
+.wx-clip { min-width: 0; min-height: 0; overflow: hidden; }
+.wx-inner { padding: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .wx-body, .wx-chevron { transition: none; }
+}
 /* Same segmented pill as the All / Developer / IT tabs. */
 .wx-tabs {
   display: inline-flex;

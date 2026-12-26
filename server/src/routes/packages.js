@@ -3,36 +3,20 @@
 // a light, cheap call that only scores the posting, so nothing is spent
 // generating a full package for one the human then rejects; /build is the
 // heavier call, only reached after that approval gate.
-import { randomUUID } from "crypto";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
-import { cachedSystem, logUsage } from "../ai/prompting.js";
-import { recordUsage, usageRecord } from "../aiUsage.js";
+import { recordUsage } from "../aiUsage.js";
 import { checkBank, payoutFor, readGuess, settleBet } from "../bank.js";
-import { combineCoverLetterAndResume, combineCoverLetterAndResumeDocx } from "../combinePackage.js";
 import { saveEstimate, standingEstimate } from "../estimate.js";
 import { requestedModel } from "../http/roles.js";
-import { missingPackageFields, normalizePackageInput } from "../packageInput.js";
 import { isSafeFolderName, resolveApplicationFolder } from "../paths.js";
-import { findPython, runProcess } from "../process.js";
-import { readFacts } from "../truthBank.js";
 import { findCompanyHistory } from "../services/companies.js";
-import {
-  loadFactBank as readFactBank, requiredRolePrefixes, selectableFactIds, selectableSkillIds,
-} from "../services/factBank.js";
-import { toGapTagList } from "../services/gapTags.js";
-
-const VALIDATE_TIMEOUT_MS = 30_000;
-// LibreOffice's docx -> pdf conversion is the slow part of a build.
-const BUILD_TIMEOUT_MS = 180_000;
 
 export function registerPackageRoutes(app, ctx) {
-  const { cfg, ai, sendError, buildsInFlight } = ctx;
-  const { engine: ENGINE_DIR, applications: APPLICATIONS_DIR, facts: FACTS_DIR } = ctx.paths;
+  const { ai, sendError } = ctx;
+  const { applications: APPLICATIONS_DIR } = ctx.paths;
   const { findLedgerRow, withPipelineFor, createApplicationRow, updateApplicationRowByFolder } = ctx.ledger;
-  const { withoutClosedGaps } = ctx.gapTags;
   const { currentBank, postingBet } = ctx.game;
-  const loadFactBank = () => readFactBank(FACTS_DIR);
   const findCompanyHistoryFor = (company) => findCompanyHistory(ctx.paths.companies, company);
   const analyzePosting = (...args) => ctx.analysis.analyze(...args);
   const saveAnalysis = (folder, analysis) => ctx.analysis.save(folder, analysis);
@@ -136,387 +120,37 @@ export function registerPackageRoutes(app, ctx) {
     }
   });
 
-  // fact_id is a real enum of the fact bank's bullet-eligible facts, so the
-  // model is structurally unable to invent an id the guardian would reject.
-  function buildPlanTool(facts, profile, variant) {
-    return {
-      name: "submit_package",
-      description: "Submit the full application package content.",
-      input_schema: {
-        type: "object",
-        properties: {
-          summary: {
-            type: "string",
-            description: "Rewritten Professional Summary paragraph, using the posting's own vocabulary.",
-          },
-          bullets: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                fact_id: { type: "string", enum: selectableFactIds(facts, variant) },
-                text: { type: "string" },
-              },
-              required: ["fact_id", "text"],
-            },
-            minItems: 8,
-          },
-          skill_ids: {
-            type: "array",
-            items: { type: "string", enum: selectableSkillIds(facts, variant) },
-            description: profile.skillsDescription(),
-            minItems: 1,
-          },
-          match_report_markdown: { type: "string" },
-          interview_questions_markdown: { type: "string" },
-          cover_letter_markdown: {
-            type: "string",
-            description:
-              "BODY PARAGRAPHS ONLY, separated by blank lines (\\n\\n). Do not include " +
-              "'Dear Hiring Manager,' or any greeting, and do not include 'Sincerely,' or a " +
-              "sign-off — the cover letter template already has the header, greeting and " +
-              "sign-off, this field is only what goes between them.",
-          },
-        },
-        required: [
-          "summary", "bullets", "skill_ids", "match_report_markdown",
-          "interview_questions_markdown", "cover_letter_markdown",
-        ],
-      },
-    };
-  }
-
   // POST /api/packages/build - stage 2 (heavy), only reached after the human
   // approval gate. `folder` must already exist (created by /analyze) — this
-  // endpoint fills it in, it never creates a new row. Body: { folder,
-  // company, role, postingText, base_variant, match_score?, gaps?, caveats?, model? }
-  async function buildPackage(req, res) {
+  // endpoint fills it in, it never creates a new row. The work is
+  // services/packageBuilder.js. Body: { folder, company, role, postingText,
+  // base_variant, match_score?, gap_tags?, caveats?, model? }
+  app.post("/api/packages/build", async (req, res) => {
     try {
       const { folder, company, role, postingText, base_variant, match_score, gap_tags, caveats } =
         req.body || {};
-      if (!folder || !company || !role || !postingText || !base_variant) {
-        return res
-          .status(400)
-          .json({ error: "folder, company, role, postingText and base_variant are required" });
-      }
-
-      const model = requestedModel(ai, req, "build");
-      const folderPath = resolveApplicationFolder(APPLICATIONS_DIR, folder);
-      if (!existsSync(folderPath)) {
+      if (!isSafeFolderName(folder) || !(await findLedgerRow(folder))) {
         return res.status(404).json({
           error: `Unknown folder: ${folder} — call /api/packages/analyze first, it creates this`,
         });
       }
-
-      const profile = ctx.profile.load();
-      const facts = profile.visibleFacts(loadFactBank());
-      const factDetail = Object.values(facts)
-        .filter((f) => !(f.tags || []).includes("excluded"))
-        .map((f) =>
-          JSON.stringify({
-            id: f.id,
-            claim: f.claim.trim().replace(/\s+/g, " "),
-            strength: f.strength,
-            allowed_numbers: f.allowed_numbers,
-            forbidden: f.forbidden,
-          })
-        )
-        .join("\n");
-
-      const request = {
-        ...ai.requestFor(model, "submit_package", 16000),
-        system: cachedSystem(
-          "You are building a tailored job application package using ONLY the fact bank below. " +
-          "Reply only by calling the submit_package tool, exactly once. " +
-          "Rules: every bullet must cite a real fact_id from the bank; any number you write in a " +
-          "bullet must be exactly one of that fact's allowed_numbers (or omit numbers entirely); " +
-          "never use any of that fact's forbidden words/phrases; never use any form of the verbs " +
-          "lock, prevent, guarantee or ensure anywhere — not in the summary, bullets, cover letter, " +
-          "match report or interview questions (so no locks/locking/prevents/preventing/ensures/" +
-          "ensuring/guaranteed etc.; say e.g. 'helps', 'reduces', 'checks' instead). Rewrite each bullet's wording (not its " +
-          "underlying facts) to use the posting's own vocabulary. Also pick which TECHNICAL " +
-          "SKILLS lines to include via skill_ids — that text is used exactly as written in the " +
-          "fact bank, never rewritten, so just choose and order the lines. Pick 3-5 bullets per relevant " +
-          "project/role section — do not use every fact, and omit a project/role entirely if it " +
-          "has no relevant facts for this posting. " + profile.timelineRule(facts) + "\n\n" +
-          profile.typeRules(base_variant, facts) +
-          "FACT BANK (JSON lines):\n" + factDetail,
-          caveats
-            ? "The candidate has real gaps for this posting — address them honestly in the " +
-              "cover letter rather than hiding them."
-            : ""
-        ),
-        messages: [
-          {
-            role: "user",
-            content:
-              `Build the package for ${role} at ${company} (base template: ${base_variant}).\n\n` +
-              `Job posting:\n${postingText}`,
-          },
-        ],
-        tools: [buildPlanTool(facts, profile, base_variant)],
-      };
-
-      // Guardian check BEFORE anything is written to disk. A rejected package
-      // gets ONE repair turn: the model sees validate.py's exact errors and
-      // resubmits. Most rejections are a single blacklisted word ("ensuring",
-      // or "locking" used as a SQL term) that a fresh generation would just as
-      // likely repeat somewhere else.
-      const python = findPython(cfg.python);
-      const planPath = path.join(ENGINE_DIR, `.tmp-plan-${randomUUID()}.json`);
-      let generated;
-      let validation;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const message = await ai.createMessage(request);
-        logUsage("build", message);
-        recordUsage(folderPath, usageRecord(attempt ? "build-repair" : "build", message, request.model));
-        if (message.stop_reason === "refusal") {
-          throw new Error("The model declined to build this package (refusal) — nothing was written, try again");
-        }
-        if (message.stop_reason === "max_tokens") {
-          throw new Error("The package was cut off (max_tokens) — nothing was written, try again");
-        }
-        const toolUse = message.content.find((b) => b.type === "tool_use");
-        if (!toolUse) throw new Error("Model did not return a structured package");
-        generated = normalizePackageInput(toolUse.input);
-        const missingFields = missingPackageFields(generated);
-
-        const plan = {
-          base_variant,
-          target_role: role,
-          summary: generated.summary,
-          bullets: generated.bullets,
-          skill_ids: generated.skill_ids,
-          match_report_markdown: generated.match_report_markdown,
-          cover_letter_markdown: generated.cover_letter_markdown,
-          interview_questions_markdown: generated.interview_questions_markdown,
-        };
-        writeFileSync(planPath, JSON.stringify(plan, null, 2), "utf-8");
-        // The prompt asks for every employment role, but the model has still
-        // dropped a whole role (a 4-year hole in the timeline) — so it's
-        // checked here and fed to the same repair turn as a guardian error.
-        const missingRoles = requiredRolePrefixes(facts, base_variant).filter(
-          (prefix) => !(generated.bullets || []).some((b) => (b.fact_id || "").startsWith(`${prefix}.`))
-        );
-        const missingRequired = profile.missingRequired(
-          base_variant, facts, new Set((generated.bullets || []).map((b) => b.fact_id))
-        );
-        validation = missingFields.length
-          ? {
-              status: 1,
-              stdout:
-                `ERROR: the submit_package call was missing required field(s): ${missingFields.join(", ")} ` +
-                `(top-level keys received: ${Object.keys(toolUse.input || {}).join(", ") || "none"}). ` +
-                "Send the WHOLE package again with every field at the top level of the tool input: " +
-                "summary (string), bullets (array of {fact_id, text}, with every employment role), " +
-                "skill_ids (array of skill fact ids), match_report_markdown, " +
-                "interview_questions_markdown and cover_letter_markdown. Do not wrap them in another " +
-                "object and do not send arrays as strings.\n",
-            }
-          : missingRoles.length
-          ? {
-              status: 1,
-              stdout:
-                `ERROR: employment role(s) missing from the résumé: ${missingRoles.join(", ")} — ` +
-                "every role needs at least one bullet, or the timeline shows a gap\n",
-            }
-          : missingRequired.length
-          ? {
-              status: 1,
-              stdout:
-                missingRequired
-                  .map(
-                    ({ facts: ids, reason }) =>
-                      `ERROR: required bullet(s) missing from the résumé: ${ids.join(", ")} — ` +
-                      `these must always be included under their role (${reason}); ` +
-                      "add them and send the whole package again\n"
-                  )
-                  .join(""),
-            }
-          : await runProcess(python, [path.join(ENGINE_DIR, "validate.py"), planPath], {
-              timeoutMs: cfg.validateTimeoutMs ?? VALIDATE_TIMEOUT_MS,
-            });
-
-        if (validation.timedOut) {
-          unlinkSync(planPath);
-          return res.status(504).json({ error: "validate.py timed out" });
-        }
-        if (validation.status === 0) break;
-
-        request.messages = [
-          ...request.messages,
-          { role: "assistant", content: message.content },
-          {
-            role: "user",
-            content: [
-              {
-                type: "tool_result",
-                tool_use_id: toolUse.id,
-                is_error: true,
-                content:
-                  "The guardian rejected this package:\n" +
-                  (validation.stdout || validation.stderr || "") +
-                  "\nCall submit_package again with the SAME content, changing only what these " +
-                  "errors point at (reword a blacklisted verb, e.g. 'row locking' -> 'row-level " +
-                  "concurrency', 'ensure' -> 'confirm'; drop a disallowed number or term).",
-              },
-            ],
-          },
-        ];
+      if (!company || !role || !postingText || !base_variant) {
+        return res
+          .status(400)
+          .json({ error: "folder, company, role, postingText and base_variant are required" });
       }
-
-      // Every rejection is kept in the folder and the log: the 422 used to
-      // reach only the browser, so a paid build could fail with no trace of why.
-      const buildErrorPath = path.join(folderPath, "build_error.json");
-      const saveBuildError = (stage, details) => {
-        writeFileSync(
-          buildErrorPath,
-          JSON.stringify({ at: new Date().toISOString(), stage, details }, null, 2),
-          "utf-8"
-        );
-        console.log(`[build] ${folder} ${stage}:\n  ${details.join("\n  ")}`);
-      };
-
-      // Still rejected after the repair turn: both calls are already paid
-      // for, so the package is built anyway and the guardian's errors become
-      // warnings to review (build_error.json + plan.json) before sending.
-      let guardianWarnings = [];
-      if (validation.status !== 0) {
-        guardianWarnings = (validation.stdout || validation.stderr || "").split("\n").filter(Boolean);
-        saveBuildError("guardian-warning", guardianWarnings);
-      } else if (existsSync(buildErrorPath)) {
-        unlinkSync(buildErrorPath);
-      }
-
-      // Still no bullets/skills after the repair turn: build.py can't render
-      // that (it crashed with KeyError: 'skill_ids'), so stop here with a
-      // clear message instead of a Python traceback.
-      const stillMissing = missingPackageFields(generated);
-      if (stillMissing.length) {
-        unlinkSync(planPath);
-        saveBuildError("model-incomplete", [
-          `the model left out ${stillMissing.join(", ")} twice (build + repair turn)`,
-          ...guardianWarnings,
-        ]);
-        return res.status(502).json({
-          error:
-            `The model returned an incomplete package twice (missing: ${stillMissing.join(", ")}). ` +
-            "Nothing was built — click Build again.",
-        });
-      }
-
-      // Render into the folder /analyze already created.
-      const build = await runProcess(python, [path.join(ENGINE_DIR, "build.py"), planPath, folderPath], {
-        timeoutMs: cfg.buildTimeoutMs ?? BUILD_TIMEOUT_MS,
+      const model = requestedModel(ai, req, "build");
+      const { application, combined, warnings } = await ctx.packages.build(model, {
+        folder, company, role, postingText, base_variant, match_score, gap_tags, caveats,
       });
-
-      if (build.status !== 0) {
-        unlinkSync(planPath);
-        saveBuildError(build.timedOut ? "build-timeout" : "build-failed", [
-          ...guardianWarnings,
-          ...(build.stdout || build.stderr || "").split("\n").filter(Boolean),
-        ]);
-        return res.status(build.timedOut ? 504 : 500).json({
-          error: build.timedOut ? "build.py timed out" : "build.py failed",
-          folder,
-          details: (build.stdout || build.stderr || "").split("\n").filter(Boolean),
-        });
-      }
-
-      // Which fact every bullet and skills line came from, and what each
-      // fact said at build time — the Résumé view links bullets back to the
-      // truth bank, and Health flags a draft whose facts changed since.
-      const plan = JSON.parse(readFileSync(planPath, "utf-8"));
-      const usedIds = [...new Set([...(plan.bullets || []).map((b) => b.fact_id), ...(plan.skill_ids || [])])];
-      const current = new Map(readFacts(FACTS_DIR).facts.map((f) => [f.id, f.claim]));
-      writeFileSync(
-        path.join(folderPath, "plan.json"),
-        JSON.stringify(
-          {
-            built_at: new Date().toISOString(),
-            ...plan,
-            ...(guardianWarnings.length ? { guardian_warnings: guardianWarnings } : {}),
-            facts_used: Object.fromEntries(usedIds.map((id) => [id, current.get(id) ?? null])),
-          },
-          null,
-          2
-        ),
-        "utf-8"
-      );
-      unlinkSync(planPath);
-
-      writeFileSync(path.join(folderPath, "Match_Report.md"), generated.match_report_markdown, "utf-8");
-      writeFileSync(
-        path.join(folderPath, "Interview_Questions.md"),
-        generated.interview_questions_markdown,
-        "utf-8"
-      );
-      writeFileSync(path.join(folderPath, "CoverLetter.md"), generated.cover_letter_markdown, "utf-8");
-
-      // Cover letter + résumé in one file, PDF and Word, for portals with a
-      // single upload. A build without them (or with one that fails) still
-      // succeeds.
-      const combinedFiles = {};
-      for (const [kind, combine] of [
-        ["pdf", () => combineCoverLetterAndResume(folderPath)],
-        ["docx", () => combineCoverLetterAndResumeDocx(folderPath, python)],
-      ]) {
-        try {
-          const combined = await combine();
-          combinedFiles[kind] = combined.file || null;
-          if (combined.skipped) console.warn(`[build] ${folder}: combined ${kind} skipped, ${combined.skipped}`);
-        } catch (err) {
-          combinedFiles[kind] = null;
-          console.warn(`[build] ${folder}: combined ${kind} failed, ${err.message}`);
-        }
-      }
-
-      // Refresh the row with the heavier call's numbers (analyze's were an
-      // early estimate) — folder/status/etc. are untouched. Only fields the
-      // caller actually sent are overwritten: a build started from the
-      // detail page used to omit gap_tags, and "missing" was written as
-      // "empty", wiping the tags /analyze had saved.
-      const refreshedFields = { variant: base_variant };
-      if (match_score !== undefined && match_score !== null && match_score !== "") {
-        refreshedFields.match_score = match_score;
-      }
-      // The page sends the tags it loaded, which can predate a fix made
-      // elsewhere — so closed slugs are filtered here too.
-      if (gap_tags !== undefined && gap_tags !== null) {
-        refreshedFields.gap_tags = withoutClosedGaps(toGapTagList(gap_tags)).kept.join(",");
-      }
-      await updateApplicationRowByFolder(folder, refreshedFields);
-
-      const updated = await withPipelineFor(folder);
       res.status(201).json({
-        ...updated,
-        combined_pdf: combinedFiles.pdf,
-        combined_docx: combinedFiles.docx,
-        ...(guardianWarnings.length ? { guardian_warnings: guardianWarnings } : {}),
+        ...application,
+        combined_pdf: combined.pdf,
+        combined_docx: combined.docx,
+        ...(warnings.length ? { guardian_warnings: warnings } : {}),
       });
     } catch (err) {
       sendError(res, err);
-    }
-  }
-
-  // POST /api/packages/build - route wrapper around buildPackage(): the
-  // folder must be a safe name, belong to a real ledger row, and not already
-  // be building. The in-flight set is released however the build ends.
-  app.post("/api/packages/build", async (req, res) => {
-    const { folder } = req.body || {};
-    if (!isSafeFolderName(folder) || !(await findLedgerRow(folder))) {
-      return res.status(404).json({
-        error: `Unknown folder: ${folder} — call /api/packages/analyze first, it creates this`,
-      });
-    }
-    if (buildsInFlight.has(folder)) {
-      return res.status(409).json({ error: "This application is already being built" });
-    }
-    buildsInFlight.add(folder);
-    try {
-      await buildPackage(req, res);
-    } finally {
-      buildsInFlight.delete(folder);
     }
   });
 }

@@ -19,6 +19,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 |---|---|
 | Rows with stage + role family; creating a row | `services/ledgerService.js` |
 | Scoring a posting (Claude call, checks, `analysis.json`) | `services/analysisService.js` |
+| Building a package (Claude call, guardian + repair turn, render, `plan.json`) | `services/packageBuilder.js` |
 | Gap dictionary, aliases, closed-gap filter | `services/gapTags.js` |
 | Fact bank and which facts a variant may use | `services/factBank.js` |
 | Bets, bank, a posting's bet | `services/gameService.js` |
@@ -53,5 +54,4 @@ stores/     the data store: CSV files or SQL Server, same interface
 
 ## Next
 
-- `buildPackage` in `routes/packages.js` still writes the response itself. It should become a `PackageBuilder` service that returns a result.
 - `roleOf` in `http/roles.js` always says "owner" until multi-user lands.

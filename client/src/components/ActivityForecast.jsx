@@ -8,7 +8,16 @@ import {
 // cards (one week, paged with the arrows), a smooth chart of the chosen
 // measure over the three weeks ending that week, and a rejections band
 // underneath — like a forecast's precipitation strip. Clicking a day card or
-// a day on the chart filters the list below to that day.
+// a day on the chart filters the list below to that day. The title folds the
+// panel down to its header line; the choice is remembered in this browser.
+
+const OPEN_KEY = "dailyActivityOpen";
+function readOpen() {
+  try { return localStorage.getItem(OPEN_KEY) !== "0"; } catch { return true; }
+}
+function writeOpen(open) {
+  try { localStorage.setItem(OPEN_KEY, open ? "1" : "0"); } catch { /* storage blocked — just don't remember */ }
+}
 
 const METRICS = [
   { key: "sent", label: "Sent", unit: "sent", icon: "📤" },
@@ -77,6 +86,7 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
   const today = isoDay(new Date());
   const days = useMemo(() => dailyActivity(rows, today), [rows, today]);
   const byDay = useMemo(() => new Map(days.map((d) => [d.day, d])), [days]);
+  const [open, setOpen] = useState(readOpen);
   const [metric, setMetric] = useState("sent");
   const [weekEnd, setWeekEnd] = useState(today); // last day of the card strip
   const [hover, setHover] = useState(null);
@@ -145,6 +155,11 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
   let streak = 0;
   for (let d = today; byDay.get(d)?.sent > 0; d = addDays(d, -1)) streak++;
 
+  function toggleOpen() {
+    writeOpen(!open);
+    setOpen(!open);
+  }
+
   function onMove(e) {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * width;
@@ -156,10 +171,21 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
   const hd = hovered ? byDay.get(hovered) : null;
 
   return (
-    <section className="wx-panel mb-4" aria-label="Daily application activity">
+    <section className={`wx-panel mb-4 ${open ? "" : "wx-closed"}`} aria-label="Daily application activity">
       <div className="wx-head">
-        <h5 className="wx-title mb-0">📅 Daily activity</h5>
-        <div className="wx-tabs" role="tablist">
+        <h5 className="wx-title mb-0">
+          <button
+            type="button"
+            className="wx-toggle"
+            aria-expanded={open}
+            aria-controls="wx-body"
+            title={open ? "Collapse" : "Expand"}
+            onClick={toggleOpen}
+          >
+            <span className="wx-chevron" aria-hidden="true">▾</span> 📅 Daily activity
+          </button>
+        </h5>
+        {open && <div className="wx-tabs" role="tablist">
           {METRICS.map((x) => (
             <button
               key={x.key}
@@ -172,7 +198,7 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
               {x.label}
             </button>
           ))}
-        </div>
+        </div>}
         <div className="wx-summary">
           This week: <strong>{weekSent}</strong> sent
           {calls !== null && <span className="ms-2">· <strong>{formatUsd(weekCost)}</strong> Claude</span>}
@@ -180,6 +206,9 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
         </div>
       </div>
 
+      {/* Stays mounted while closed so it can slide; inert keeps it out of
+          the tab order. */}
+      <div id="wx-body" className="wx-body" inert={!open}><div className="wx-clip"><div className="wx-inner">
       <div className="wx-strip">
         <button type="button" className="wx-arrow" disabled={!canBack} onClick={() => setWeekEnd(addDays(weekEnd, -7))} aria-label="Previous week">‹</button>
         <div className="wx-cards">
@@ -364,6 +393,7 @@ export default function ActivityForecast({ rows, selectedDay, onSelectDay }) {
           <span className="ms-auto wx-muted">Click a day to filter the list</span>
         </div>
       </div>
+      </div></div></div>
     </section>
   );
 }

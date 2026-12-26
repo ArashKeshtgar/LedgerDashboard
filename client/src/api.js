@@ -303,6 +303,15 @@ export const fetchUsage = (month) => request("GET", `/api/usage${month ? `?month
 export const fetchUsageCalls = (since) => request("GET", `/api/usage/calls${since ? `?since=${since}` : ""}`);
 export const fetchSimilar = (folder) => request("GET", `/api/applications/${encodeURIComponent(folder)}/similar`);
 
+const wayInUrl = (folder) => `/api/applications/${encodeURIComponent(folder)}/way-in`;
+export const fetchWayIn = (folder) => request("GET", wayInUrl(folder));
+export const addWayInPerson = (folder, person) => request("POST", `${wayInUrl(folder)}/people`, person);
+export const logWayIn = (folder, entry) => request("POST", `${wayInUrl(folder)}/sent`, entry);
+export const undoWayIn = (folder, id) => request("DELETE", `${wayInUrl(folder)}/sent/${id}`);
+export const markWayInReply = (folder, id, replied) =>
+  request("POST", `${wayInUrl(folder)}/sent/${id}/reply`, { replied });
+export const fetchWayInSummary = () => request("GET", "/api/way-in");
+
 export const fetchFunnel = () => request("GET", "/api/funnel");
 export const fetchRejections = () => request("GET", "/api/rejections");
 export const fetchRejectionCount = () => request("GET", "/api/rejections?summary=1");

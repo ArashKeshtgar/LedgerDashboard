@@ -25,6 +25,7 @@ export const STEPS = {
 const FIRST_MESSAGE_TAG = {
   inhouse: "#R:msg.inhouse",
   referral: "#R:community.first_msg_fa",
+  manager: "#R:msg.hiring_manager",
 };
 
 export function addDays(iso, days) {

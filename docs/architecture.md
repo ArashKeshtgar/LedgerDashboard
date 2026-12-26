@@ -6,7 +6,7 @@ The Express server is split into layers. Each layer may use the ones below it, n
 routes/     HTTP only: read the request, call a service, send the answer
 http/       cross-cutting middleware: login, the AI spending gate, errors, roles
 services/   what the app does: ledger rows, analysis, the game, gap tags, fact bank
-domain/     rules with no I/O (role families, the résumé profile)
+domain/     rules with no I/O (role families, the résumé profile, way in)
 ai/         every Claude call: AiGateway, ModelPolicy, prompt helpers
 stores/     the data store: CSV files or SQL Server, same interface
 ```
@@ -23,6 +23,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | Gap dictionary, aliases, closed-gap filter | `services/gapTags.js` |
 | Fact bank and which facts a variant may use | `services/factBank.js` |
 | Bets, bank, a posting's bet | `services/gameService.js` |
+| "Way in" card: who to write to, drafts, what was sent (`applications/<folder>/way_in.json`) | `services/wayInService.js` (rules in `domain/wayIn.js`) |
 | Engine folder paths | `services/enginePaths.js` |
 | Which model a user gets | `ai/modelPolicy.js` |
 | One person's résumé rules (`engine/profile.yml`; example in `server/profile.example.yml`) | `domain/resumeProfile.js` |
@@ -44,6 +45,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | `assistant.js` | assistant (behind the AI gate) |
 | `packages.js` | analyze, reanalyze, build (behind the AI gate) |
 | `recruiters.js` | recruiters, candidates, lookups |
+| `wayIn.js` | way-in summary; applications/:id/way-in (+ people, sent, reply) |
 | `truth.js`, `eval.js`, `interviews.js` | Truth Bank, Evaluation, Interviews pages |
 
 ## Order that matters

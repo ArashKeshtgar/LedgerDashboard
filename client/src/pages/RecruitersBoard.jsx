@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { addRecruiter, fetchRecruiters, updateRecruiterStatus } from "../api.js";
+import WayInPanel from "../components/WayInPanel.jsx";
 
 const STAGES = [
   { key: "added", label: "Added", icon: "📇", color: "#898781" },
@@ -79,6 +80,7 @@ function StageBadge({ stage }) {
 const KINDS = [
   { key: "agency", label: "Agency recruiter" },
   { key: "inhouse", label: "In-house recruiter" },
+  { key: "manager", label: "Team lead / manager" },
   { key: "referral", label: "Referral contact" },
 ];
 
@@ -287,6 +289,8 @@ export default function RecruitersBoard() {
           ⚠️ {warning}
         </div>
       )}
+
+      <WayInPanel />
 
       <TodayCard rows={rows} todayIds={today} queuedConnects={queuedConnects} busyId={busyId} onDone={handleDone} />
 

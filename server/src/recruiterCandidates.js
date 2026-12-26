@@ -4,8 +4,10 @@
 // Each application is looked up once; the outcome is kept in daily/ (on the
 // server, which release never overwrites) so a company with no findable
 // recruiter doesn't come back every night.
-import { readFileSync } from "fs";
+import { mkdirSync, readFileSync } from "fs";
 import path from "path";
+import { writeFileAtomic } from "./csv.js";
+import { todayISO } from "./text.js";
 
 export const LOOKUPS_FILE = "recruiter_lookups.json";
 export const CANDIDATES_PER_NIGHT = 5;
@@ -18,6 +20,18 @@ export function readLookups(dailyDir) {
   } catch {
     return {};
   }
+}
+
+// Remember that an application's recruiter was looked up, whatever came of
+// it, so the nightly run doesn't search the same company again.
+export function recordLookups(dailyDir, entries) {
+  const lookups = readLookups(dailyDir);
+  const today = todayISO();
+  for (const { folder, result, note } of entries) {
+    lookups[folder] = { date: today, result, ...(note ? { note: String(note).slice(0, 300) } : {}) };
+  }
+  mkdirSync(dailyDir, { recursive: true });
+  writeFileAtomic(path.join(dailyDir, LOOKUPS_FILE), JSON.stringify(lookups, null, 2) + "\n");
 }
 
 // "Acme Corp." and "ACME Corporation" are the same employer.

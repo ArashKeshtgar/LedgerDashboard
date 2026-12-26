@@ -23,6 +23,7 @@ import { GapTags } from "./services/gapTags.js";
 import { PackageBuilder } from "./services/packageBuilder.js";
 import { ProfileService } from "./services/profileService.js";
 import { LedgerService } from "./services/ledgerService.js";
+import { WayInService } from "./services/wayInService.js";
 import { registerApplicationRoutes } from "./routes/applications.js";
 import { registerAssistantRoutes } from "./routes/assistant.js";
 import { registerEvalRoutes } from "./routes/eval.js";
@@ -36,6 +37,7 @@ import { registerRecruiterRoutes } from "./routes/recruiters.js";
 import { registerReferenceRoutes } from "./routes/reference.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerTruthRoutes } from "./routes/truth.js";
+import { registerWayInRoutes } from "./routes/wayIn.js";
 
 // Everything a router may use. Built once per app; tests swap pieces
 // through `deps`.
@@ -69,6 +71,7 @@ function createContext(cfg, deps) {
     analysis: new AnalysisService({ ai, gapTags, paths, profile }),
     game: new GameService({ ledger, applicationsDir: paths.applications }),
     packages: new PackageBuilder({ ai, cfg, gapTags, ledger, paths, profile }),
+    wayIn: new WayInService({ ledger, store, paths }),
     sendError: createErrorSender(cfg),
   };
 }
@@ -94,6 +97,7 @@ export function createApp(cfg, deps = {}) {
   registerReportRoutes(app, ctx);
   registerNightlyRoutes(app, ctx);
   registerProfileRoutes(app, ctx);
+  registerWayInRoutes(app, ctx);
 
   // Routes that call Claude sit behind the spending gate.
   installAiGate(app, cfg);

@@ -1,9 +1,6 @@
 // --- Recruiter Search Engine ---------------------------------------------
-import { mkdirSync } from "fs";
-import path from "path";
-import { writeFileAtomic } from "../csv.js";
 import {
-  CANDIDATES_PER_NIGHT, LOOKUP_RESULTS, LOOKUPS_FILE, readLookups, recruiterCandidates,
+  CANDIDATES_PER_NIGHT, LOOKUP_RESULTS, readLookups, recordLookups, recruiterCandidates,
 } from "../recruiterCandidates.js";
 import { planToday, CONNECT_DAILY_CAP, CONNECT_WEEKLY_CAP } from "../recruiterNext.js";
 import { RECRUITER_DATE_FIELDS } from "../stores/shape.js";
@@ -68,18 +65,6 @@ export function registerRecruiterRoutes(app, ctx) {
     }
   });
 
-  // Remember that an application's recruiter was looked up, whatever came of
-  // it, so the nightly run doesn't search the same company again.
-  function recordLookups(entries) {
-    const lookups = readLookups(DAILY_DIR);
-    const today = todayISO();
-    for (const { folder, result, note } of entries) {
-      lookups[folder] = { date: today, result, ...(note ? { note: String(note).slice(0, 300) } : {}) };
-    }
-    mkdirSync(DAILY_DIR, { recursive: true });
-    writeFileAtomic(path.join(DAILY_DIR, LOOKUPS_FILE), JSON.stringify(lookups, null, 2) + "\n");
-  }
-
   // GET /api/recruiters/candidates?limit=5 - applications still at "applied"
   // with a follow-up due, at companies with no recruiter on the list yet and
   // not looked up before, oldest first. The nightly run finds one recruiter
@@ -102,7 +87,7 @@ export function registerRecruiterRoutes(app, ctx) {
       if (!LOOKUP_RESULTS.has(result)) return res.status(400).json({ error: "result must be added or not_found" });
       const folders = new Set((await store.listApplications()).map((r) => r.folder));
       if (!folders.has(folder)) return res.status(404).json({ error: "No application with that folder" });
-      recordLookups([{ folder, result, note }]);
+      recordLookups(DAILY_DIR, [{ folder, result, note }]);
       res.json({ ok: true });
     } catch (err) {
       sendError(res, err);
@@ -145,7 +130,7 @@ export function registerRecruiterRoutes(app, ctx) {
       if (forFolders.length) {
         const folders = new Set((await store.listApplications()).map((r) => r.folder));
         const lookedUp = [...new Set(forFolders.filter((f) => folders.has(f)))];
-        if (lookedUp.length) recordLookups(lookedUp.map((folder) => ({ folder, result: "added" })));
+        if (lookedUp.length) recordLookups(DAILY_DIR, lookedUp.map((folder) => ({ folder, result: "added" })));
       }
       res.status(201).json({ added: added.length, skipped: skipped.map((r) => r.linkedin_url || r.name) });
     } catch (err) {

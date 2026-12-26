@@ -19,7 +19,7 @@ const USEFUL_WEEKS = 20;
 const SCREEN_PRIOR = [1.5, 48.5];
 const OFFER_PRIOR = [3, 17];
 
-const SCREEN_STAGES = ["recruiter_screen", "technical_interview", "final_round", "offer", "contract_signed"];
+export const SCREEN_STAGES = ["recruiter_screen", "technical_interview", "final_round", "offer", "contract_signed"];
 const INTERVIEW_STAGES = ["technical_interview", "final_round", "offer", "contract_signed"];
 const OFFER_STAGES = ["offer", "contract_signed"];
 const SENT_STAGES = new Set(["applied", ...SCREEN_STAGES]);

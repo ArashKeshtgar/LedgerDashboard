@@ -16,6 +16,7 @@ import {
 import StageTimeline from "../components/StageTimeline.jsx";
 import { nextStage } from "../nextStage.js";
 import ContactCard from "../components/ContactCard.jsx";
+import WayInCard from "../components/WayInCard.jsx";
 import ContactEditor from "../components/ContactEditor.jsx";
 import { daysUntilFollowup, followupMailto } from "../contact.js";
 import { TrackBadge } from "../components/TrackBadge.jsx";
@@ -865,6 +866,8 @@ export default function ApplicationDetail() {
       </div>
 
       <ContactCard app={app} onSave={saveContact} />
+
+      <WayInCard folder={app.folder} stage={app.stage} />
 
       {stages.stages && stages.stages.length > 0 && (
         <div className="card mb-4">

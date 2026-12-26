@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchNightlySettings, saveNightlySettings } from "../api.js";
+import { SettingsTabs, TabPanel } from "../components/SettingsTabs.jsx";
+import { useTab } from "../useTab.js";
 
 // What the nightly search does: sites, limits, queries, title order. The
 // task reads these through the API at the start of each run, so a change
@@ -15,8 +17,20 @@ const SITES = [
   ["linkedin", "LinkedIn"], ["indeed", "Indeed"], ["ziprecruiter", "ZipRecruiter"], ["jobbank", "Job Bank"],
 ];
 
+// [key, label, the settings that are on it]
+const TABS = [
+  ["sites", "Sites", ["sites"]],
+  ["limits", "Limits", ["max_age_days", "thresholds", "quotas", "page_budget"]],
+  ["linkedin", "LinkedIn searches", ["linkedin"]],
+  ["other", "Other sites", ["indeed_queries", "ziprecruiter_keywords", "jobbank_keywords"]],
+  ["titles", "Which titles first", ["title_priority", "blocked_titles"]],
+  ["extra", "Extra instructions", ["extra_instructions"]],
+];
+const ALL_TABS = [...TABS, ["history", "History"]];
+
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const changedTabs = (a, b) => TABS.filter(([, , keys]) => keys.some((k) => !same(a[k], b[k])));
 const when = (iso) =>
   new Date(iso).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -27,21 +41,6 @@ function setIn(obj, pathParts, value) {
   for (const k of pathParts.slice(0, -1)) o = o[k];
   o[pathParts.at(-1)] = value;
   return next;
-}
-
-function Section({ title, hint, changed, children }) {
-  return (
-    <div className="card mb-4">
-      <div className="card-header d-flex justify-content-between align-items-center gap-2">
-        <span>{title}</span>
-        {changed && <span className="badge text-bg-warning">Not default</span>}
-      </div>
-      <div className="card-body">
-        {hint && <p className="small text-muted">{hint}</p>}
-        {children}
-      </div>
-    </div>
-  );
 }
 
 function NumberField({ id, label, value, onChange, min, max, suffix }) {
@@ -100,6 +99,7 @@ function ListEditor({ id, items, onChange, ordered = false, placeholder, mono = 
 }
 
 export default function NightlySettingsPage() {
+  const [tab, setTab] = useTab(ALL_TABS);
   const [data, setData] = useState(null); // { settings, updated_at, custom, defaults, history }
   const [form, setForm] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -118,12 +118,32 @@ export default function NightlySettingsPage() {
     load();
   }, []);
 
+  const unsaved = form ? changedTabs(form, data.settings) : [];
+  const dirty = unsaved.length > 0;
+  // Closing the page with unsaved settings asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+
   if (loadError) return <div className="alert alert-danger">{loadError}</div>;
   if (!form) return <div className="text-muted">Loading…</div>;
 
   const d = data.defaults;
-  const dirty = !same(form, data.settings);
-  const set = (pathParts) => (value) => setForm((f) => setIn(f, pathParts, value));
+  const custom = changedTabs(form, d);
+  const change = (next) => {
+    setMessage(null);
+    setForm(next);
+  };
+  const set = (pathParts) => (value) => change((f) => setIn(f, pathParts, value));
+
+  const loadVersion = (h) => {
+    if (dirty && !window.confirm("Replace your unsaved changes with this version?")) return;
+    setForm(clone(h.settings));
+    setMessage({ kind: "info", text: `Loaded the version from ${when(h.at)} into the form. Nothing is saved yet: check the tabs marked Unsaved, then save.` });
+  };
 
   const save = async () => {
     setSaving(true);
@@ -155,7 +175,12 @@ export default function NightlySettingsPage() {
         no logins, no CAPTCHAs, no applying or messaging.
       </div>
 
-      <Section title="Sites" changed={!same(form.sites, d.sites)}>
+      <SettingsTabs
+        label="Search settings" tabs={ALL_TABS} active={tab} onSelect={setTab}
+        badgeOf={(key) => (unsaved.some(([k]) => k === key) ? "unsaved" : custom.some(([k]) => k === key) && "custom")}
+      />
+
+      <TabPanel tab="sites" active={tab}>
         <div className="d-flex flex-wrap gap-4">
           {SITES.map(([key, label]) => (
             <div key={key} className="form-check form-switch">
@@ -170,15 +195,11 @@ export default function NightlySettingsPage() {
             </div>
           ))}
         </div>
-      </Section>
+      </TabPanel>
 
-      <Section
-        title="Limits"
+      <TabPanel
+        tab="limits" active={tab}
         hint="Postings scoring under the threshold aren't saved. The quota caps how many drafts one night saves; extra ones wait for the next night."
-        changed={
-          form.max_age_days !== d.max_age_days || !same(form.thresholds, d.thresholds) ||
-          !same(form.quotas, d.quotas) || !same(form.page_budget, d.page_budget)
-        }
       >
         <div className="row g-3">
           <NumberField id="th-dev" label="Developer threshold" value={form.thresholds.dev} onChange={set(["thresholds", "dev"])} min={0} max={100} />
@@ -192,12 +213,11 @@ export default function NightlySettingsPage() {
         <p className="small text-muted mt-2 mb-0">
           Keep the LinkedIn page counts low: reading at human pace is what keeps the account free of bot checks.
         </p>
-      </Section>
+      </TabPanel>
 
-      <Section
-        title="LinkedIn searches"
+      <TabPanel
+        tab="linkedin" active={tab}
         hint="The AI searches run when LinkedIn is signed in. The daily searches run every night (past 24 hours); the weekday page adds one search for that day (past week)."
-        changed={!same(form.linkedin, d.linkedin)}
       >
         <label htmlFor="ai-dev" className="form-label small mb-1">AI search: developer</label>
         <input id="ai-dev" className="form-control form-control-sm mb-2" value={form.linkedin.ai_dev_query} onChange={(e) => set(["linkedin", "ai_dev_query"])(e.target.value)} />
@@ -225,15 +245,11 @@ export default function NightlySettingsPage() {
             ))}
           </div>
         </div>
-      </Section>
+      </TabPanel>
 
-      <Section
-        title="Other sites"
+      <TabPanel
+        tab="other" active={tab}
         hint="Indeed queries use Indeed's own syntax: title:(…) limits the job title, a minus sign excludes a word."
-        changed={
-          !same(form.indeed_queries, d.indeed_queries) || !same(form.ziprecruiter_keywords, d.ziprecruiter_keywords) ||
-          !same(form.jobbank_keywords, d.jobbank_keywords)
-        }
       >
         <div className="small fw-semibold mb-1">Indeed queries</div>
         <ListEditor id="indeed" items={form.indeed_queries} onChange={set(["indeed_queries"])} placeholder="Query" mono />
@@ -247,12 +263,11 @@ export default function NightlySettingsPage() {
             <ListEditor id="jobbank" items={form.jobbank_keywords} onChange={set(["jobbank_keywords"])} placeholder="Keywords" />
           </div>
         </div>
-      </Section>
+      </TabPanel>
 
-      <Section
-        title="Which titles first"
+      <TabPanel
+        tab="titles" active={tab}
         hint="Developer postings are opened, scored and saved in this order. Titles in the blocked list are never opened."
-        changed={!same(form.title_priority, d.title_priority) || !same(form.blocked_titles, d.blocked_titles)}
       >
         <div className="row g-4">
           <div className="col-md-6">
@@ -264,12 +279,11 @@ export default function NightlySettingsPage() {
             <ListEditor id="blocked" items={form.blocked_titles} onChange={set(["blocked_titles"])} placeholder="Title or word" />
           </div>
         </div>
-      </Section>
+      </TabPanel>
 
-      <Section
-        title="Extra instructions"
+      <TabPanel
+        tab="extra" active={tab}
         hint="Anything else for the next runs, in plain English (for example: “skip agency postings this week”)."
-        changed={form.extra_instructions !== d.extra_instructions}
       >
         <textarea
           id="extra"
@@ -280,46 +294,55 @@ export default function NightlySettingsPage() {
           value={form.extra_instructions}
           onChange={(e) => set(["extra_instructions"])(e.target.value)}
         />
-      </Section>
+      </TabPanel>
 
-      {data.history.length > 0 && (
-        <Section title="Earlier saves">
-          <ul className="list-unstyled small mb-0">
-            {data.history.map((h) => (
-              <li key={h.at} className="d-flex justify-content-between align-items-center py-1 border-bottom">
-                <span>{when(h.at)}</span>
-                <button type="button" className="btn btn-sm btn-link py-0" onClick={() => setForm(clone(h.settings))}>
-                  Load into the form
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {message && (
-        <div className={`alert alert-${message.kind} small`}>
-          {message.text}
-          {message.errors?.length > 1 && (
-            <ul className="mb-0 mt-1">{message.errors.map((e) => <li key={e}>{e}</li>)}</ul>
-          )}
-        </div>
-      )}
+      <TabPanel tab="history" active={tab} hint="The last 10 saves. Loading one only fills the form; it applies once you save it.">
+        {!data.history.length && <div className="small text-muted">Nothing saved yet: these are the default rules.</div>}
+        {data.history.map((h, i) => {
+          // The very first save is compared with the defaults it replaced.
+          const before = data.history[i + 1]?.settings ?? (data.history.length < 10 ? d : null);
+          const parts = before && changedTabs(h.settings, before).map(([, label]) => label);
+          return (
+            <div key={h.at} className="border rounded px-3 py-2 mb-2 d-flex flex-wrap align-items-center gap-2">
+              <div className="flex-grow-1">
+                <div className="small fw-semibold">
+                  {when(h.at)}
+                  {h.at === data.updated_at && <span className="badge text-bg-success ms-2">In use</span>}
+                </div>
+                {parts && <div className="small text-muted">{parts.length ? `Changed: ${parts.join(", ")}` : "Nothing changed"}</div>}
+              </div>
+              {!same(h.settings, data.settings) && (
+                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => loadVersion(h)}>Load into the form</button>
+              )}
+            </div>
+          );
+        })}
+      </TabPanel>
 
       <div
-        className="position-sticky bottom-0 py-2 d-flex flex-wrap gap-2 align-items-center border-top bg-body"
+        className="position-sticky bottom-0 py-2 border-top bg-body"
         style={{ zIndex: 5 }}
       >
-        <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || saving} onClick={save}>
-          {saving ? "Saving…" : "Save"}
-        </button>
-        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty || saving} onClick={() => setForm(clone(data.settings))}>
-          Discard changes
-        </button>
-        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={saving || same(form, d)} onClick={() => setForm(clone(d))}>
-          Reset to defaults
-        </button>
-        {dirty && <span className="small text-warning-emphasis">Unsaved changes</span>}
+        {message && (
+          <div className={`alert alert-${message.kind} small py-2 mb-2`} role="status">
+            {message.text}
+            {message.errors?.length > 1 && (
+              <ul className="mb-0 mt-1">{message.errors.map((e) => <li key={e}>{e}</li>)}</ul>
+            )}
+          </div>
+        )}
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || saving} onClick={save}>
+            {saving ? "Saving…" : "Save all tabs"}
+          </button>
+          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty || saving} onClick={() => change(clone(data.settings))}>
+            Discard changes
+          </button>
+          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={saving || same(form, d)} onClick={() => change(clone(d))}>
+            Reset to defaults
+          </button>
+          {dirty && <span className="small text-warning-emphasis">Unsaved: {unsaved.map(([, label]) => label).join(", ")}</span>}
+        </div>
       </div>
     </div>
   );

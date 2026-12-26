@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { fetchAppVersion, fetchProfile, saveProfile } from "../api.js";
 import ProfileHistory from "../components/ProfileHistory.jsx";
+import { SettingsTabs, TabPanel } from "../components/SettingsTabs.jsx";
+import { useTab } from "../useTab.js";
 
 // The person's résumé rules (engine/profile.yml): which kinds of résumé
 // they send, and what each must show, lead with or leave out. The résumé
@@ -62,17 +64,6 @@ function formErrors(f) {
     if (!c.skills.length || !c.needs) add("skills", `Conditional skills, rule ${i + 1}: pick the skills and the job or project.`);
   });
   return errors;
-}
-
-// Every panel stays mounted, so an opened résumé type is still open when
-// you come back to its tab.
-function Panel({ tab, active, hint, children }) {
-  return (
-    <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} hidden={tab !== active} className="border border-top-0 rounded-bottom p-3 mb-4">
-      {hint && <p className="small text-muted">{hint}</p>}
-      {children}
-    </section>
-  );
 }
 
 function TextField({ id, label, hint, value, onChange, rows, placeholder }) {
@@ -154,8 +145,7 @@ const removeAt = (list, i) => list.filter((_, j) => j !== i);
 const toggle = (list, key) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
 
 export default function SettingsPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = ALL_TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : TABS[0][0];
+  const [tab, setTab] = useTab(ALL_TABS);
   const [appVersion, setAppVersion] = useState(null);
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
@@ -252,23 +242,12 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <div className="nav nav-tabs" role="tablist" aria-label="Résumé settings">
-        {ALL_TABS.map(([key, label]) => (
-          <button
-            key={key} type="button" role="tab" id={`tab-${key}`} aria-controls={`panel-${key}`} aria-selected={key === tab}
-            className={`nav-link small${key === tab ? " active" : ""}`} onClick={() => setParams({ tab: key }, { replace: true })}
-          >
-            {label}
-            {errors.some((e) => e.tab === key) ? (
-              <span className="badge text-bg-danger ms-2">To fix</span>
-            ) : changed.some(([k]) => k === key) && (
-              <span className="badge text-bg-warning ms-2">Unsaved</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <SettingsTabs
+        label="Résumé settings" tabs={ALL_TABS} active={tab} onSelect={setTab}
+        badgeOf={(key) => (errors.some((e) => e.tab === key) ? "fix" : changed.some(([k]) => k === key) && "unsaved")}
+      />
 
-      <Panel
+      <TabPanel
         tab="resume_types" active={tab}
         hint="One for each kind of job you apply to. Analyze picks the type that fits a posting. Each type has its own Word template."
       >
@@ -314,9 +293,9 @@ export default function SettingsPage() {
             + Add resume_{id}.docx
           </button>
         ))}
-      </Panel>
+      </TabPanel>
 
-      <Panel tab="always_include" active={tab} hint="Bullets that must be on the résumé whatever the posting asks for. A build without them is sent back.">
+      <TabPanel tab="always_include" active={tab} hint="Bullets that must be on the résumé whatever the posting asks for. A build without them is sent back.">
         {form.always_include.map((r, i) => {
           const edit = (patch) => set({ always_include: replaceAt(form.always_include, i, patch) });
           const types = r.types || allTypes;
@@ -354,16 +333,16 @@ export default function SettingsPage() {
         >
           + Add a rule
         </button>
-      </Panel>
+      </TabPanel>
 
-      <Panel tab="never_include" active={tab} hint="Hidden from both Analyze and Build. They stay in the Truth Bank.">
+      <TabPanel tab="never_include" active={tab} hint="Hidden from both Analyze and Build. They stay in the Truth Bank.">
         <FactPicker
           id="never" label="Hidden bullets and skills" picked={form.never_include} options={[...data.bullets, ...data.skills]}
           sectionName={(s) => (s.startsWith("skill.") ? "Skills" : sectionName(s))} onChange={(v) => set({ never_include: v })}
         />
-      </Panel>
+      </TabPanel>
 
-      <Panel tab="timeline" active={tab} hint="Every job is always shown. These rules decide how much room it gets.">
+      <TabPanel tab="timeline" active={tab} hint="Every job is always shown. These rules decide how much room it gets.">
         <Checks
           legend="Exactly one bullet each (older or less relevant jobs)"
           items={jobs.map((j) => ({ key: j.section, label: short(j.claim, 70) }))}
@@ -381,9 +360,9 @@ export default function SettingsPage() {
             onChange={(v) => setTimeline({ bridge: { ...form.timeline.bridge, label: v } })}
           />
         )}
-      </Panel>
+      </TabPanel>
 
-      <Panel tab="skills" active={tab}>
+      <TabPanel tab="skills" active={tab}>
         <TextField
           id="core-skills" label="Skill lines every résumé keeps" value={form.skills.core} onChange={(v) => setSkills({ core: v })}
           hint="In plain English. These stay even when a posting doesn't mention them."
@@ -414,16 +393,16 @@ export default function SettingsPage() {
         >
           + Add a conditional rule
         </button>
-      </Panel>
+      </TabPanel>
 
-      <Panel tab="history" active={tab} hint="Every save is kept. Loading an earlier version only fills the form; it applies once you save it.">
+      <TabPanel tab="history" active={tab} hint="Every save is kept. Loading an earlier version only fills the form; it applies once you save it.">
         {tab === "history" && (
           <ProfileHistory
             key={data.version} labels={TAB_LABELS} when={when} onLoad={loadVersion}
             isCurrent={(p) => same(toForm(p), saved)}
           />
         )}
-      </Panel>
+      </TabPanel>
 
       {appVersion && (
         <p className="small text-muted">

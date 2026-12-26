@@ -12,6 +12,15 @@ export function registerProfileRoutes(app, ctx) {
     }
   });
 
+  // Earlier saves, from the engine's git history.
+  app.get("/api/profile/history", async (req, res) => {
+    try {
+      res.json(await profile.history());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   // Body: { profile, base_version } — the whole profile, and the version the
   // page loaded, so two open tabs can't silently overwrite each other.
   app.put("/api/profile", async (req, res) => {

@@ -67,6 +67,41 @@ describe("the Settings API", () => {
     expect((await put(profile, version)).status).toBe(409);
   });
 
+  it("lists earlier versions with what changed, and one can be saved back", async () => {
+    const git = (...args) => spawnSync("git", args, { cwd: data.engine, encoding: "utf-8" });
+    git("init", "-q");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "Test");
+    writeFileSync(file, "resume_types: 5\n"); // a version today's code can't read
+    git("add", "profile.yml");
+    git("commit", "-q", "-m", "broken");
+    writeFileSync(file, JSON.stringify(PROFILE));
+    git("commit", "-q", "-am", "by hand");
+    writeFileSync(path.join(data.engine, "gap_tags.yml"), "a: b\n");
+    git("add", "gap_tags.yml");
+    git("commit", "-q", "-m", "not about the profile");
+    server = await startApp(testConfig(data.root));
+    const { profile, version } = await get();
+    const edited = structuredClone(profile);
+    edited.skills.core = "other lines";
+    edited.never_include = [];
+    const saved = await (await put(edited, version)).json();
+
+    const { enabled, versions } = await (await server.call("GET", "/api/profile/history")).json();
+    expect(enabled).toBe(true);
+    expect(versions.map((v) => v.changed)).toEqual([["never_include", "skills"], null, null]);
+    expect(versions.map((v) => v.first)).toEqual([false, false, true]);
+    expect(versions[2].profile).toBe(null);
+    expect(versions[1].profile).toEqual(profile);
+    expect((await put(versions[1].profile, saved.version)).status).toBe(200);
+    expect((await get()).profile).toEqual(profile);
+  });
+
+  it("has an empty history when the engine isn't a git repo", async () => {
+    server = await startApp(testConfig(data.root));
+    expect(await (await server.call("GET", "/api/profile/history")).json()).toEqual({ enabled: false, versions: [] });
+  });
+
   it.each([
     ["a fact in both lists", (p) => p.never_include.push("exp.city.charge"), "both"],
     ["a bullet the type can't show", (p) => (p.always_include[0].facts = ["exp.city.office"]), "Nursing"],

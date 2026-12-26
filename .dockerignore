@@ -2,7 +2,6 @@
 **/dist
 **/*.log
 **/.env
-.git
 .claude
 .github
 server/test

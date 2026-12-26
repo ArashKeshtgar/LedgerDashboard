@@ -1,10 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { fetchProfile, saveProfile } from "../api.js";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchAppVersion, fetchProfile, saveProfile } from "../api.js";
+import ProfileHistory from "../components/ProfileHistory.jsx";
 
 // The person's résumé rules (engine/profile.yml): which kinds of résumé
 // they send, and what each must show, lead with or leave out. The résumé
 // builder only reads these; nothing is set over there.
+
+// One tab per part of the profile; the keys are the form's own.
+const TABS = [
+  ["resume_types", "Résumé types"],
+  ["always_include", "Always include"],
+  ["never_include", "Never include"],
+  ["timeline", "Jobs on the timeline"],
+  ["skills", "Skills section"],
+];
+const ALL_TABS = [...TABS, ["history", "History"]];
+const TAB_LABELS = new Map(TABS);
+
+const when = (iso) => new Date(iso).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" });
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -29,33 +43,34 @@ function toProfile(form) {
   return f;
 }
 
+// What stops a save, each with the tab it is on.
 function formErrors(f) {
   const errors = [];
+  const add = (tab, text) => errors.push({ tab, text });
   f.resume_types.forEach((t) => {
-    if (!t.name.trim()) errors.push(`Give the ${t.id} résumé a name.`);
+    if (!t.name.trim()) add("resume_types", `Give the ${t.id} résumé a name.`);
   });
   f.always_include.forEach((r, i) => {
-    if (!r.facts.length) errors.push(`Always include, rule ${i + 1}: pick at least one bullet.`);
-    if (r.types && !r.types.length) errors.push(`Always include, rule ${i + 1}: tick at least one résumé.`);
-    if (!r.reason.trim()) errors.push(`Always include, rule ${i + 1}: say why.`);
+    if (!r.facts.length) add("always_include", `Always include, rule ${i + 1}: pick at least one bullet.`);
+    if (r.types && !r.types.length) add("always_include", `Always include, rule ${i + 1}: tick at least one résumé.`);
+    if (!r.reason.trim()) add("always_include", `Always include, rule ${i + 1}: say why.`);
   });
   if (f.timeline.bridge && (!f.timeline.bridge.fact || !f.timeline.bridge.label.trim())) {
-    errors.push("Gap-filling job: pick its bullet and give it a short description.");
+    add("timeline", "Gap-filling job: pick its bullet and give it a short description.");
   }
   f.skills.conditional.forEach((c, i) => {
-    if (!c.skills.length || !c.needs) errors.push(`Conditional skills, rule ${i + 1}: pick the skills and the job or project.`);
+    if (!c.skills.length || !c.needs) add("skills", `Conditional skills, rule ${i + 1}: pick the skills and the job or project.`);
   });
   return errors;
 }
 
-function Section({ title, hint, children }) {
+// Every panel stays mounted, so an opened résumé type is still open when
+// you come back to its tab.
+function Panel({ tab, active, hint, children }) {
   return (
-    <section className="card mb-4">
-      <h3 className="card-header h6 mb-0 py-2">{title}</h3>
-      <div className="card-body">
-        {hint && <p className="small text-muted">{hint}</p>}
-        {children}
-      </div>
+    <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} hidden={tab !== active} className="border border-top-0 rounded-bottom p-3 mb-4">
+      {hint && <p className="small text-muted">{hint}</p>}
+      {children}
     </section>
   );
 }
@@ -139,6 +154,9 @@ const removeAt = (list, i) => list.filter((_, j) => j !== i);
 const toggle = (list, key) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
 
 export default function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = ALL_TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : TABS[0][0];
+  const [appVersion, setAppVersion] = useState(null);
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -151,9 +169,12 @@ export default function SettingsPage() {
   };
   useEffect(() => {
     fetchProfile().then(show).catch((e) => setLoadError(e.message));
+    fetchAppVersion().then(setAppVersion).catch(() => {}); // only a footnote
   }, []);
 
-  const dirty = !!form && !same(form, toForm(data.profile));
+  const saved = form && toForm(data.profile);
+  const changed = form ? TABS.filter(([k]) => !same(form[k], saved[k])) : [];
+  const dirty = changed.length > 0;
   // Closing the tab with unsaved rules asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -194,6 +215,12 @@ export default function SettingsPage() {
     });
   };
 
+  const loadVersion = (v) => {
+    if (dirty && !window.confirm("Replace your unsaved changes with this version?")) return;
+    setForm(toForm(v.profile));
+    setMessage({ kind: "info", text: `Loaded the version from ${when(v.date)} into the form. Nothing is saved yet: check the tabs marked Unsaved, then save.` });
+  };
+
   const save = async () => {
     setSaving(true);
     setMessage(null);
@@ -225,8 +252,24 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <Section
-        title="Résumé types"
+      <div className="nav nav-tabs" role="tablist" aria-label="Résumé settings">
+        {ALL_TABS.map(([key, label]) => (
+          <button
+            key={key} type="button" role="tab" id={`tab-${key}`} aria-controls={`panel-${key}`} aria-selected={key === tab}
+            className={`nav-link small${key === tab ? " active" : ""}`} onClick={() => setParams({ tab: key }, { replace: true })}
+          >
+            {label}
+            {errors.some((e) => e.tab === key) ? (
+              <span className="badge text-bg-danger ms-2">To fix</span>
+            ) : changed.some(([k]) => k === key) && (
+              <span className="badge text-bg-warning ms-2">Unsaved</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <Panel
+        tab="resume_types" active={tab}
         hint="One for each kind of job you apply to. Analyze picks the type that fits a posting. Each type has its own Word template."
       >
         {form.resume_types.map((t, i) => {
@@ -271,9 +314,9 @@ export default function SettingsPage() {
             + Add resume_{id}.docx
           </button>
         ))}
-      </Section>
+      </Panel>
 
-      <Section title="Always include" hint="Bullets that must be on the résumé whatever the posting asks for. A build without them is sent back.">
+      <Panel tab="always_include" active={tab} hint="Bullets that must be on the résumé whatever the posting asks for. A build without them is sent back.">
         {form.always_include.map((r, i) => {
           const edit = (patch) => set({ always_include: replaceAt(form.always_include, i, patch) });
           const types = r.types || allTypes;
@@ -311,16 +354,16 @@ export default function SettingsPage() {
         >
           + Add a rule
         </button>
-      </Section>
+      </Panel>
 
-      <Section title="Never include" hint="Hidden from both Analyze and Build. They stay in the Truth Bank.">
+      <Panel tab="never_include" active={tab} hint="Hidden from both Analyze and Build. They stay in the Truth Bank.">
         <FactPicker
           id="never" label="Hidden bullets and skills" picked={form.never_include} options={[...data.bullets, ...data.skills]}
           sectionName={(s) => (s.startsWith("skill.") ? "Skills" : sectionName(s))} onChange={(v) => set({ never_include: v })}
         />
-      </Section>
+      </Panel>
 
-      <Section title="Jobs on the timeline" hint="Every job is always shown. These rules decide how much room it gets.">
+      <Panel tab="timeline" active={tab} hint="Every job is always shown. These rules decide how much room it gets.">
         <Checks
           legend="Exactly one bullet each (older or less relevant jobs)"
           items={jobs.map((j) => ({ key: j.section, label: short(j.claim, 70) }))}
@@ -338,9 +381,9 @@ export default function SettingsPage() {
             onChange={(v) => setTimeline({ bridge: { ...form.timeline.bridge, label: v } })}
           />
         )}
-      </Section>
+      </Panel>
 
-      <Section title="Skills section">
+      <Panel tab="skills" active={tab}>
         <TextField
           id="core-skills" label="Skill lines every résumé keeps" value={form.skills.core} onChange={(v) => setSkills({ core: v })}
           hint="In plain English. These stay even when a posting doesn't mention them."
@@ -371,7 +414,25 @@ export default function SettingsPage() {
         >
           + Add a conditional rule
         </button>
-      </Section>
+      </Panel>
+
+      <Panel tab="history" active={tab} hint="Every save is kept. Loading an earlier version only fills the form; it applies once you save it.">
+        {tab === "history" && (
+          <ProfileHistory
+            key={data.version} labels={TAB_LABELS} when={when} onLoad={loadVersion}
+            isCurrent={(p) => same(toForm(p), saved)}
+          />
+        )}
+      </Panel>
+
+      {appVersion && (
+        <p className="small text-muted">
+          Dashboard version <span className="font-monospace">{appVersion.commit}</span>
+          {appVersion.local
+            ? ` (local copy, last commit ${when(appVersion.committed_at)})`
+            : `, built ${when(appVersion.built_at)}${appVersion.release ? ` (${appVersion.release})` : ""}`}
+        </p>
+      )}
 
       <div className="position-sticky bottom-0 py-2 border-top bg-body" style={{ zIndex: 5 }}>
         {message && (
@@ -383,12 +444,12 @@ export default function SettingsPage() {
         )}
         <div className="d-flex flex-wrap gap-2 align-items-center">
           <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || saving || errors.length > 0} onClick={save}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Saving…" : "Save all tabs"}
           </button>
           <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty || saving} onClick={() => { setMessage(null); setForm(toForm(data.profile)); }}>
             Discard changes
           </button>
-          {dirty && <span className="small text-warning-emphasis">{errors[0] || "Unsaved changes"}</span>}
+          {dirty && <span className="small text-warning-emphasis">{errors[0]?.text || `Unsaved: ${changed.map(([, label]) => label).join(", ")}`}</span>}
         </div>
       </div>
     </div>

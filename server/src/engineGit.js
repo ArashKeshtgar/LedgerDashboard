@@ -45,11 +45,12 @@ export function createEngineGit(engineDir, { gitCommand = "git" } = {}) {
 
   // grep: only commits whose message mentions it (fact ids and gap slugs are
   // always in the message of a dashboard commit).
-  async function log({ grep, limit = 50 } = {}) {
+  // paths: only commits that touched these files.
+  async function log({ grep, limit = 50, paths = TRACKED_PATHS } = {}) {
     if (!enabled()) return [];
     const args = ["log", `-n${limit}`, "--date=iso-strict", "--format=%h%x1f%ad%x1f%s"];
     if (grep) args.push("-F", `--grep=${grep}`);
-    args.push("--", ...TRACKED_PATHS);
+    args.push("--", ...paths);
     const res = await git(args);
     if (res.status !== 0) return [];
     return res.stdout
@@ -70,5 +71,12 @@ export function createEngineGit(engineDir, { gitCommand = "git" } = {}) {
     return { hash: h, date, subject, diff: rest.join("\n") };
   }
 
-  return { enabled, commit, uncommitted, log, show };
+  // A tracked file's text as of a commit; null if it wasn't there.
+  async function fileAt(hash, file) {
+    if (!enabled() || !/^[0-9a-f]{4,40}$/.test(hash)) return null;
+    const res = await git(["show", `${hash}:${file}`]);
+    return res.status === 0 ? res.stdout : null;
+  }
+
+  return { enabled, commit, uncommitted, log, show, fileAt };
 }

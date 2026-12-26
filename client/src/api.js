@@ -355,6 +355,9 @@ export async function fetchProfile() {
   return body;
 }
 
+export const fetchProfileHistory = () => request("GET", "/api/profile/history");
+export const fetchAppVersion = () => request("GET", "/api/version");
+
 // Throws an Error carrying `errors` (every broken rule) on a 400.
 export async function saveProfile(profile, baseVersion) {
   const res = await fetch(`${API_BASE}/api/profile`, {

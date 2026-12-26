@@ -2,7 +2,7 @@
 // show, and saving. The rules themselves are domain/resumeProfile.js.
 import { createHash } from "crypto";
 import { existsSync, readFileSync, readdirSync } from "fs";
-import { dump as dumpYaml } from "js-yaml";
+import { dump as dumpYaml, load as loadYaml } from "js-yaml";
 import { writeFileAtomic } from "../csv.js";
 import { loadResumeProfile, ResumeProfile, ResumeProfileError } from "../domain/resumeProfile.js";
 import { loadFactBank, requiredRolePrefixes, selectableFactIds } from "./factBank.js";
@@ -11,6 +11,9 @@ const HEADER =
   "# Résumé rules, read for every Analyze and Build (LedgerDashboard,\n" +
   "# server/src/domain/resumeProfile.js). Edited on the Settings page, which\n" +
   "# rewrites this file: comments added by hand are lost on the next save.\n\n";
+
+const FILE = "profile.yml"; // its path in the engine's git repo
+const PARTS = ["resume_types", "always_include", "never_include", "timeline", "skills"];
 
 const sectionOf = (id) => id.split(".").slice(0, 2).join(".");
 const oneLine = (s) => String(s || "").trim().replace(/\s+/g, " ");
@@ -118,6 +121,35 @@ export class ProfileService {
     };
   }
 
+  // The saved versions, newest first: when, which parts changed from the
+  // version before, and the rules themselves so the page can load them back.
+  // `profile` is null for a version this code can't read.
+  async history(limit = 20) {
+    // One extra, so the oldest one shown has something to be compared with.
+    const commits = await this.git.log({ paths: [FILE], limit: limit + 1 });
+    const profiles = await Promise.all(commits.map((c) => this.#profileAt(c.hash)));
+    const versions = commits.map((c, i) => {
+      const [now, before] = [profiles[i], profiles[i + 1]];
+      return {
+        ...c,
+        first: i === commits.length - 1,
+        changed: now && before ? PARTS.filter((k) => JSON.stringify(now[k]) !== JSON.stringify(before[k])) : null,
+        profile: now,
+      };
+    });
+    return { enabled: this.git.enabled(), versions: versions.slice(0, limit) };
+  }
+
+  async #profileAt(hash) {
+    const text = await this.git.fileAt(hash, FILE);
+    if (text === null) return null;
+    try {
+      return new ResumeProfile(loadYaml(text)).toJSON();
+    } catch {
+      return null;
+    }
+  }
+
   async save(input, baseVersion) {
     if (baseVersion !== this.#version()) {
       throw new ProfileSaveError(409, "The settings were changed somewhere else. Reload the page and try again.");
@@ -132,7 +164,7 @@ export class ProfileService {
     const problems = profileProblems(profile, loadFactBank(this.paths.facts), this.#templateIds());
     if (problems.length) throw new ProfileSaveError(400, problems[0], problems);
     writeFileAtomic(this.paths.profile, HEADER + dumpYaml(profile.toJSON(), { lineWidth: 100, noRefs: true }));
-    await this.git.commit(["profile.yml"], "Edit résumé rules (Settings page)");
+    await this.git.commit([FILE], "Edit résumé rules (Settings page)");
     return this.describe();
   }
 }

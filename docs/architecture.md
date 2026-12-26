@@ -26,20 +26,21 @@ stores/     the data store: CSV files or SQL Server, same interface
 | Engine folder paths | `services/enginePaths.js` |
 | Which model a user gets | `ai/modelPolicy.js` |
 | One person's résumé rules (`engine/profile.yml`; example in `server/profile.example.yml`) | `domain/resumeProfile.js` |
-| Showing, checking and saving those rules (Settings page) | `services/profileService.js` |
+| Showing, checking and saving those rules, and their earlier versions from git (Settings page) | `services/profileService.js` |
+| Which version is running (`server/version.json` from the Docker build, else git) | `services/appVersion.js` |
 | Role families (`role_families.yml`) | `domain/roleFamilies.js` |
 
 ## Routers
 
 | File | Routes |
 |---|---|
-| `reference.js` | motivation, ai/models, role-families, gap-tags |
+| `reference.js` | motivation, version, ai/models, role-families, gap-tags |
 | `pipeline.js` | pipeline-stages, pipeline-events (+ followup, undo) |
 | `applications.js` | applications CRUD, skip, similar, files |
 | `game.js` | game, game/bank |
 | `reports.js` | usage, usage/calls, funnel |
 | `nightly.js` | nightly runs, settings, reports, rejections |
-| `profile.js` | profile (Settings page) |
+| `profile.js` | profile, profile/history (Settings page) |
 | `assistant.js` | assistant (behind the AI gate) |
 | `packages.js` | analyze, reanalyze, build (behind the AI gate) |
 | `recruiters.js` | recruiters, candidates, lookups |

@@ -31,6 +31,12 @@ export function registerReferenceRoutes(app, ctx) {
     }
   });
 
+  // GET /api/version - the running version, or null if unknown (read once at
+  // start, services/appVersion.js).
+  app.get("/api/version", (req, res) => {
+    res.json(ctx.deps.appVersion ?? null);
+  });
+
   // GET /api/ai/models - the models the Analyze/Build pickers offer this
   // user, with average costs and defaults. A guest gets canPick: false.
   app.get("/api/ai/models", (req, res) => {

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { loadConfig } from "./src/config.js";
 import { createApp } from "./src/app.js";
 import { existsSync } from "fs";
+import { readAppVersion } from "./src/services/appVersion.js";
 import { openStore } from "./src/stores/index.js";
 
 // loadConfig() throws on an unsafe setup (no password on a public HOST,
@@ -16,7 +17,7 @@ try {
   process.exit(1);
 }
 
-const app = createApp(cfg, { store });
+const app = createApp(cfg, { store, appVersion: await readAppVersion(cfg) });
 
 app.listen(cfg.port, cfg.host, () => {
   console.log("");

@@ -2,7 +2,7 @@
 # needs Python and LibreOffice at runtime, which a plain Node buildpack
 # won't provide — hence a Dockerfile instead of relying on the platform's
 # default Node detection.
-FROM node:22-slim
+FROM node:22-slim AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
@@ -14,6 +14,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN pip install --no-cache-dir --break-system-packages python-docx pyyaml
 
+# Which commit and release this image is, for the Settings page. In its own
+# stage, so .git itself never reaches the final image.
+FROM base AS version
+WORKDIR /src
+COPY .git ./.git
+RUN printf '{"commit":"%s","committed_at":"%s","built_at":"%s","release":"%s"}\n' \
+    "$(git log -1 --format=%h)" \
+    "$(git log -1 --format=%cI)" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$(git tag --points-at HEAD --list 'release-*' | tail -n 1)" \
+    > /version.json
+
+FROM base
 WORKDIR /app
 
 # npm ci: install exactly what the lockfiles pin, and fail if they drift.
@@ -27,6 +40,7 @@ COPY client ./client
 RUN cd client && npm run build && rm -rf node_modules
 
 COPY server ./server
+COPY --from=version /version.json ./server/version.json
 
 # JOBSEARCH_DATA_DIR must point at a mounted persistent volume with the
 # real JobSearch/engine content (scripts, facts, ledger.csv, applications/)

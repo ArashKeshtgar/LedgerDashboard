@@ -2,6 +2,13 @@
 # needs Python and LibreOffice at runtime, which a plain Node buildpack
 # won't provide — hence a Dockerfile instead of relying on the platform's
 # default Node detection.
+#
+# fonts: the résumé templates use Calibri and the cover letter Cambria/Calibri,
+# which Debian can't ship. Carlito and Caladea have the same letter widths, so
+# the PDF breaks lines and pages as Word does; without them LibreOffice falls
+# back to the much wider DejaVu and text spills onto an extra page.
+#
+# pypdf: build.py reads its PDF back to close a nearly empty last page.
 FROM node:22-slim AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -9,10 +16,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python-is-python3 \
     python3-pip \
     libreoffice \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
+    fonts-liberation \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir --break-system-packages python-docx pyyaml
+RUN pip install --no-cache-dir --break-system-packages python-docx pyyaml pypdf
 
 # Which commit and release this image is, for the Settings page. In its own
 # stage, so .git itself never reaches the final image.

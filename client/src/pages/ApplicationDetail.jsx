@@ -24,6 +24,8 @@ import { trackOf } from "../track.js";
 import SaveToPcButton from "../components/SaveToPcButton.jsx";
 import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
+import ReadyToSend from "../components/ReadyToSend.jsx";
+import { usePostingCheck } from "../usePostingCheck.js";
 import PostingCheckCard from "../components/PostingCheckCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
 import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
@@ -212,6 +214,8 @@ export default function ApplicationDetail() {
   const [reanalyzeError, setReanalyzeError] = useState(null);
   const [bank, reloadBank] = useBank(app?.stage === "draft");
   const [guess, setGuess] = useState("");
+  // A build adds a paid call, so the new PDF is read right after it.
+  const postingCheck = usePostingCheck(app?.folder, app?.usage?.calls);
   const [followupPending, setFollowupPending] = useState(false);
   const [followupError, setFollowupError] = useState(null);
   const [editingField, setEditingField] = useState(null);
@@ -613,6 +617,8 @@ export default function ApplicationDetail() {
             </div>
           )}
 
+          {packageBuilt && <ReadyToSend check={postingCheck.check} />}
+
           {!unscored && !offerBuild && (
             <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
               <button
@@ -1002,7 +1008,7 @@ export default function ApplicationDetail() {
 
       <SimilarPostingsCard folder={app.folder} stageLabels={stageLabels} />
 
-      {packageBuilt && <PostingCheckCard folder={app.folder} builtKey={app.usage?.calls} />}
+      {packageBuilt && <PostingCheckCard {...postingCheck} />}
 
       {app.matchReport && (
         <div className="card mb-4">

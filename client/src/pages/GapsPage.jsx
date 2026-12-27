@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createGap, fetchGaps, fetchHealth, fetchTruthBank, mergeGap, updateGap } from "../api.js";
+import AskedNotShown from "../components/AskedNotShown.jsx";
 import HistoryPanel from "../components/HistoryPanel.jsx";
 import { FactLink, GapStatusBadge, InlineIssues } from "../components/TruthBits.jsx";
 
@@ -207,6 +208,8 @@ export default function GapsPage() {
           </div>
         </div>
       )}
+
+      <AskedNotShown />
 
       <div className="card mb-3">
         <div className="card-body py-2 d-flex flex-wrap gap-2 align-items-center">

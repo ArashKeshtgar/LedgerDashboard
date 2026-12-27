@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { fetchPostingCheck } from "../api.js";
 import { FactLink } from "./TruthBits.jsx";
 
 // The skills the posting names, against the résumé PDF as it was built.
@@ -34,21 +32,8 @@ const Facts = ({ skill }) => (
   <span className="ms-2">{skill.facts.map((id) => <FactLink key={id} id={id} className="me-1" />)}</span>
 );
 
-export default function PostingCheckCard({ folder, builtKey }) {
-  const [check, setCheck] = useState(null);
-  const [error, setError] = useState(null);
-
-  // builtKey changes after a build, so the card reads the new PDF.
-  useEffect(() => {
-    let current = true;
-    setCheck(null);
-    setError(null);
-    fetchPostingCheck(folder)
-      .then((c) => current && setCheck(c))
-      .catch((e) => current && setError(e.message));
-    return () => { current = false; };
-  }, [folder, builtKey]);
-
+// `check` and `error` come from usePostingCheck, shared with the light above.
+export default function PostingCheckCard({ check, error }) {
   if (error) return <div className="alert alert-warning">Posting check: {error}</div>;
   if (!check?.ready) return null;
 
@@ -58,7 +43,7 @@ export default function PostingCheckCard({ folder, builtKey }) {
   const { asked, covered } = check.must;
 
   return (
-    <div className="card mb-4">
+    <div className="card mb-4" id="posting-check">
       <div className="card-header d-flex flex-wrap justify-content-between gap-2">
         <span>Posting check</span>
         {asked > 0 && <span className="small">{covered} of {asked} asked-for skills covered</span>}

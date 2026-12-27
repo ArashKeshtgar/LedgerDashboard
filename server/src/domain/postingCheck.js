@@ -142,3 +142,40 @@ export function checkPosting({ posting, resume, facts, terms }) {
     spacedHeadings: /^\s*(?:[A-Z] ){4,}/m.test(resume),
   };
 }
+
+// Below this share of the asked-for skills, no application got a call by
+// 2026-12-27 (0 of 54, against 3 of 102 above it).
+const ENOUGH_COVERED = 0.75;
+
+// The "ready to send" light: what to look at before a built package goes out.
+export function readyToSend({ skills, must, spacedHeadings }, buildWarnings) {
+  const left = skills.filter((s) => s.status === "have").map((s) => s.name);
+  const enough = must.asked === 0 || must.covered / must.asked >= ENOUGH_COVERED;
+  const checks = [
+    { key: "headings", ok: !spacedHeadings, text: spacedHeadings ? "Headings are read letter by letter" : "Headings read correctly" },
+    { key: "left-out", ok: !left.length, text: left.length ? `You have it, not shown: ${left.join(", ")}` : "No skill of yours left out" },
+    { key: "coverage", ok: enough, text: `${must.covered} of ${must.asked} asked-for skills covered` },
+    {
+      key: "warnings",
+      ok: !buildWarnings.length,
+      text: buildWarnings.length ? `${buildWarnings.length} build warning(s) to review` : "No build warnings",
+    },
+  ];
+  return { ok: checks.every((c) => c.ok), checks, warnings: buildWarnings };
+}
+
+// The skills a posting names that these facts back, for the build prompt.
+// Skills lines come first: a whole line costs less room than a bullet.
+export function backedSkills(posting, facts, terms) {
+  return terms
+    .filter((term) => found(term, posting))
+    .map((term) => ({
+      name: term.name,
+      facts: facts
+        .filter((f) => found(term, String(f.claim).replace(/\s+/g, " ")))
+        .map((f) => f.id)
+        .sort((a, b) => b.startsWith("skill.") - a.startsWith("skill."))
+        .slice(0, 4),
+    }))
+    .filter((s) => s.facts.length);
+}

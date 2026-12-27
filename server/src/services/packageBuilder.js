@@ -9,6 +9,7 @@ import path from "path";
 import { cachedSystem, logUsage } from "../ai/prompting.js";
 import { recordUsage, usageRecord } from "../aiUsage.js";
 import { combineCoverLetterAndResume, combineCoverLetterAndResumeDocx } from "../combinePackage.js";
+import { backedSkills, loadSkillTerms } from "../domain/postingCheck.js";
 import { missingPackageFields, normalizePackageInput } from "../packageInput.js";
 import { resolveApplicationFolder } from "../paths.js";
 import { findPython, runProcess } from "../process.js";
@@ -19,6 +20,18 @@ import { toGapTagList } from "./gapTags.js";
 const VALIDATE_TIMEOUT_MS = 30_000;
 // LibreOffice's docx -> pdf conversion is the slow part of a build.
 const BUILD_TIMEOUT_MS = 180_000;
+
+// Asked for by name in the build's first message, so a skill the bank has
+// isn't left off the résumé: 10 of December 2026's 33 résumés missed one.
+function skillsReminder(skills) {
+  if (!skills.length) return "";
+  return (
+    "\n\nSKILLS THIS POSTING NAMES THAT THE FACT BANK BACKS. Show each one on the résumé under " +
+    "this exact name, through one of its facts: a skills line, or a bullet whose claim names it. " +
+    "Where the posting offers a choice (\"A or B\"), one of them is enough. Keep to 3-5 bullets per section.\n" +
+    skills.map((s) => `- ${s.name}: ${s.facts.join(", ")}`).join("\n")
+  );
+}
 
 // A build that stopped for a known reason. `status` is the HTTP code
 // http/errors.js answers with; `extra` is sent next to the message.
@@ -87,13 +100,14 @@ export class PackageBuilder {
   // the first is still rendering would race on the same output files.
   #inFlight = new Set();
 
-  constructor({ ai, cfg, gapTags, ledger, paths, profile }) {
+  constructor({ ai, cfg, gapTags, ledger, paths, profile, skillTerms = loadSkillTerms() }) {
     this.ai = ai;
     this.cfg = cfg;
     this.gapTags = gapTags;
     this.ledger = ledger;
     this.paths = paths;
     this.profile = profile;
+    this.skillTerms = skillTerms;
   }
 
   isBuilding(folder) {
@@ -136,7 +150,7 @@ export class PackageBuilder {
     return { application: await this.ledger.withPipelineFor(folder), combined, warnings };
   }
 
-  #request(model, { company, role, postingText, base_variant, caveats }, profile, facts) {
+  #request(model, { company, role, postingText, base_variant, caveats }, profile, facts, skills) {
     const factDetail = Object.values(facts)
       .filter((f) => !(f.tags || []).includes("excluded"))
       .map((f) =>
@@ -178,11 +192,23 @@ export class PackageBuilder {
           role: "user",
           content:
             `Build the package for ${role} at ${company} (base template: ${base_variant}).\n\n` +
-            `Job posting:\n${postingText}`,
+            `Job posting:\n${postingText}${skillsReminder(skills)}`,
         },
       ],
       tools: [packageTool(facts, profile, base_variant)],
     };
+  }
+
+  // The facts this posting may use, and the skills it names that they back.
+  // A fact tagged on_request is offered only to a posting that names it.
+  #factsFor({ postingText, base_variant }, bank) {
+    const usable = new Set([...selectableFactIds(bank, base_variant), ...selectableSkillIds(bank, base_variant)]);
+    const skills = backedSkills(postingText || "", Object.values(bank).filter((f) => usable.has(f.id)), this.skillTerms);
+    const named = new Set(skills.flatMap((s) => s.facts));
+    const facts = Object.fromEntries(
+      Object.entries(bank).filter(([id, f]) => !(f.tags || []).includes("on_request") || named.has(id))
+    );
+    return { facts, skills };
   }
 
   // Guardian check BEFORE anything is written to disk. A rejected package
@@ -192,8 +218,8 @@ export class PackageBuilder {
   // likely repeat somewhere else.
   async #generate(model, job, { folderPath, planPath, python }) {
     const profile = this.profile.load();
-    const facts = profile.visibleFacts(loadFactBank(this.paths.facts));
-    const request = this.#request(model, job, profile, facts);
+    const { facts, skills } = this.#factsFor(job, profile.visibleFacts(loadFactBank(this.paths.facts)));
+    const request = this.#request(model, job, profile, facts, skills);
     let generated;
     let validation;
     for (let attempt = 0; attempt < 2; attempt++) {

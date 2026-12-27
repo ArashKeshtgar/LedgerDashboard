@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync } from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PackageBuildError, PackageBuilder } from "../src/services/packageBuilder.js";
@@ -57,6 +57,26 @@ describe("PackageBuilder", () => {
     expect(err.message).toMatch(/cut off/);
     const saved = path.join(data.engine, "applications", FOLDER_A, "build_error.json");
     expect(JSON.parse(readFileSync(saved, "utf-8"))).toMatchObject({ stage: "model-no-package", details: [err.message] });
+  });
+
+  it("names the posting's skills the bank backs, and offers an on_request line only when asked", async () => {
+    appendFileSync(
+      path.join(data.engine, "facts", "projects.yml"),
+      "- id: skill.ai\n  claim: 'AI-assisted development: Claude Code'\n  tags: [pool, on_request]\n  strength: strong\n"
+    );
+    const sent = [];
+    const b = builder(async (request) => { sent.push(request); throw new Error("stop"); });
+    for (const postingText of ["C#, Kafka", "Claude Code"]) await b.build("m", job({ postingText })).catch(() => {});
+    const [plain, asked] = sent.map((r) => ({
+      message: r.messages[0].content, skills: r.tools[0].input_schema.properties.skill_ids.items.enum,
+      system: JSON.stringify(r.system),
+    }));
+    expect(plain.message).toContain("- C#: skill.languages");
+    expect(plain.message).not.toContain("- Kafka");
+    expect(plain.skills).toEqual(["skill.languages"]);
+    expect(plain.system).not.toContain("skill.ai");
+    expect(asked.message).toContain("- AI coding tools: skill.ai");
+    expect(asked.skills).toContain("skill.ai");
   });
 
   it("leaves no temporary plan behind when the repair turn is refused", async () => {

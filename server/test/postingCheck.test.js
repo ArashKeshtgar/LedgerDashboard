@@ -1,7 +1,7 @@
 import { utimesSync, writeFileSync } from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkPosting, loadSkillTerms } from "../src/domain/postingCheck.js";
+import { backedSkills, checkPosting, loadSkillTerms, readyToSend } from "../src/domain/postingCheck.js";
 import { FOLDER_A, FOLDER_B, makeDataDir, startApp, testConfig } from "./fixture.js";
 
 const terms = loadSkillTerms();
@@ -54,6 +54,27 @@ describe("checkPosting", () => {
   });
 });
 
+describe("readyToSend", () => {
+  const light = (posting, resume, facts = [], warnings = []) => {
+    const { ok, checks } = readyToSend(check(posting, resume, facts), warnings);
+    return { ok, failed: checks.filter((c) => !c.ok).map((c) => c.key) };
+  };
+  it("is green only when every check passes", () => {
+    expect(light("- C#\n- Docker", "C#, Docker")).toEqual({ ok: true, failed: [] });
+    expect(light("A posting without skill names", "x")).toEqual({ ok: true, failed: [] });
+    const facts = [{ id: "skill.x", claim: "Kafka", usable: true }];
+    expect(light("- C#\n- Kafka", "E D U C A T I O N\nC#", facts, ["ERROR: a word"]))
+      .toEqual({ ok: false, failed: ["headings", "left-out", "coverage", "warnings"] });
+  });
+});
+
+describe("backedSkills", () => {
+  it("lists what the posting names and the bank has, skills lines first", () => {
+    const facts = [{ id: "proj.a.db", claim: "PostgreSQL\n  store" }, { id: "skill.db", claim: "PostgreSQL" }, { id: "skill.j", claim: "Java" }];
+    expect(backedSkills("PostgreSQL and Kafka", facts, terms)).toEqual([{ name: "PostgreSQL", facts: ["skill.db", "proj.a.db"] }]);
+  });
+});
+
 describe("GET /api/applications/:id/posting-check", () => {
   let data, server, reads;
   const url = (folder) => `/api/applications/${folder}/posting-check`;
@@ -62,7 +83,7 @@ describe("GET /api/applications/:id/posting-check", () => {
     data = makeDataDir();
     reads = [];
     server = await startApp(testConfig(data.root), {
-      readPdf: async (file) => { reads.push(path.basename(file)); return "SQL developer"; },
+      readPdfs: async (files) => files.map((f) => { reads.push(path.basename(f)); return "SQL developer"; }),
     });
   });
   afterEach(async () => { await server.close(); data.cleanup(); });
@@ -87,6 +108,17 @@ describe("GET /api/applications/:id/posting-check", () => {
     utimesSync(path.join(data.engine, "applications", FOLDER_A, "A_Resume.pdf"), later, later);
     await server.call("GET", url(FOLDER_A));
     expect(reads).toHaveLength(2);
+  });
+
+  it("lists every built application with what its résumé doesn't show", async () => {
+    put("posting.txt", "C#\nKafka is a plus");
+    put("A_Resume.pdf", "x");
+    const body = await (await server.call("GET", "/api/posting-checks")).json();
+    expect(body.unread).toBe(0);
+    expect(body.applications).toEqual([{
+      folder: FOLDER_A, company: "Acme", role: "Backend Developer", date: "2026-09-01", stage: "draft",
+      missing: [{ name: "C#", status: "have", nice: false }, { name: "Kafka", status: "absent", nice: true }],
+    }]);
   });
 
   it("gives a clear message when the PDF can't be read", async () => {

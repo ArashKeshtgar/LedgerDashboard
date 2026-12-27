@@ -74,7 +74,7 @@ function createContext(cfg, deps) {
     analysis: new AnalysisService({ ai, gapTags, paths, profile }),
     game: new GameService({ ledger, applicationsDir: paths.applications }),
     packages: new PackageBuilder({ ai, cfg, gapTags, ledger, paths, profile }),
-    postingCheck: new PostingCheckService({ cfg, ledger, paths, readPdf: deps.readPdf }),
+    postingCheck: new PostingCheckService({ cfg, ledger, paths, readPdfs: deps.readPdfs }),
     wayIn: new WayInService({ ledger, store, paths }),
     linkedinCheck: new LinkedInCheckService({ store, dailyDir: paths.daily }),
     sendError: createErrorSender(cfg),

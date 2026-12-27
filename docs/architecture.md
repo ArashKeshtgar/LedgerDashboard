@@ -25,6 +25,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | Bets, bank, a posting's bet | `services/gameService.js` |
 | "Way in" card: who to write to, drafts, what was sent (`applications/<folder>/way_in.json`) | `services/wayInService.js` (rules in `domain/wayIn.js`) |
 | Weekly LinkedIn check, who accepted and who wrote (`daily/linkedin_check.json`) | `services/linkedinCheckService.js` (rule in `recruiterNext.js`) |
+| "Posting check" card: skills the posting names against the built résumé PDF and the fact bank | `services/postingCheckService.js` (rules in `domain/postingCheck.js`, skills in `server/skill_terms.yml`) |
 | Engine folder paths | `services/enginePaths.js` |
 | Which model a user gets | `ai/modelPolicy.js` |
 | One person's résumé rules (`engine/profile.yml`; example in `server/profile.example.yml`) | `domain/resumeProfile.js` |
@@ -47,6 +48,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | `packages.js` | analyze, reanalyze, build (behind the AI gate) |
 | `recruiters.js` | recruiters, candidates, lookups |
 | `wayIn.js` | way-in summary; applications/:id/way-in (+ people, sent, reply) |
+| `postingCheck.js` | applications/:id/posting-check |
 | `truth.js`, `eval.js`, `interviews.js` | Truth Bank, Evaluation, Interviews pages |
 
 ## Order that matters

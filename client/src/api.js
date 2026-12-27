@@ -302,6 +302,8 @@ export const fetchResumeBuilds = () => request("GET", "/api/resume/builds");
 export const fetchUsage = (month) => request("GET", `/api/usage${month ? `?month=${month}` : ""}`);
 export const fetchUsageCalls = (since) => request("GET", `/api/usage/calls${since ? `?since=${since}` : ""}`);
 export const fetchSimilar = (folder) => request("GET", `/api/applications/${encodeURIComponent(folder)}/similar`);
+export const fetchPostingCheck = (folder) =>
+  request("GET", `/api/applications/${encodeURIComponent(folder)}/posting-check`);
 
 export const fetchLinkedInCheck = () => request("GET", "/api/recruiters/linkedin-check");
 export const saveLinkedInCheck = (ticks) => request("POST", "/api/recruiters/linkedin-check", ticks);

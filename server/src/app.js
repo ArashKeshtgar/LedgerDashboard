@@ -22,6 +22,7 @@ import { enginePaths } from "./services/enginePaths.js";
 import { GameService } from "./services/gameService.js";
 import { GapTags } from "./services/gapTags.js";
 import { PackageBuilder } from "./services/packageBuilder.js";
+import { PostingCheckService } from "./services/postingCheckService.js";
 import { ProfileService } from "./services/profileService.js";
 import { LedgerService } from "./services/ledgerService.js";
 import { WayInService } from "./services/wayInService.js";
@@ -33,6 +34,7 @@ import { registerInterviewRoutes } from "./routes/interviews.js";
 import { registerNightlyRoutes } from "./routes/nightly.js";
 import { registerPackageRoutes } from "./routes/packages.js";
 import { registerPipelineRoutes } from "./routes/pipeline.js";
+import { registerPostingCheckRoutes } from "./routes/postingCheck.js";
 import { registerProfileRoutes } from "./routes/profile.js";
 import { registerRecruiterRoutes } from "./routes/recruiters.js";
 import { registerReferenceRoutes } from "./routes/reference.js";
@@ -72,6 +74,7 @@ function createContext(cfg, deps) {
     analysis: new AnalysisService({ ai, gapTags, paths, profile }),
     game: new GameService({ ledger, applicationsDir: paths.applications }),
     packages: new PackageBuilder({ ai, cfg, gapTags, ledger, paths, profile }),
+    postingCheck: new PostingCheckService({ cfg, ledger, paths, readPdf: deps.readPdf }),
     wayIn: new WayInService({ ledger, store, paths }),
     linkedinCheck: new LinkedInCheckService({ store, dailyDir: paths.daily }),
     sendError: createErrorSender(cfg),
@@ -100,6 +103,7 @@ export function createApp(cfg, deps = {}) {
   registerNightlyRoutes(app, ctx);
   registerProfileRoutes(app, ctx);
   registerWayInRoutes(app, ctx);
+  registerPostingCheckRoutes(app, ctx);
 
   // Routes that call Claude sit behind the spending gate.
   installAiGate(app, cfg);

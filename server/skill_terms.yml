@@ -1,0 +1,105 @@
+# Skills and tools job postings ask for by name. The "Posting check" card on an
+# application's page looks for each one in the posting and in the final résumé
+# PDF (server/src/domain/postingCheck.js). No Claude call.
+#
+# `match` is a regular expression. Upper/lower case is ignored, unless
+# `exact_case: true`: for names that are also ordinary words ("react quickly",
+# "solid understanding", "the rest").
+
+- { name: "C#", match: 'C#|\bC sharp\b' }
+- { name: ".NET", match: '(?<![\w@])\.NET\b|\bdotnet\b|\bASP\.?NET\b|\bVB\.NET\b' }
+- { name: "ASP.NET", match: '\bASP\.? ?NET\b' }
+- { name: "MVC", match: '\bMVC\b' }
+- { name: "Web API", match: '\bWeb ?APIs?\b' }
+- { name: "Entity Framework", match: '\bEntity Framework\b|\bEF Core\b' }
+- { name: "LINQ", match: '\bLINQ\b' }
+- { name: "Blazor", match: '\bBlazor\b' }
+- { name: "WPF", match: '\bWPF\b' }
+- { name: "WinForms", match: '\bWin ?Forms\b|\bWindows Forms\b' }
+- { name: "WCF", match: '\bWCF\b' }
+- { name: "VB.NET", match: '\bVB\.? ?NET\b|\bVisual Basic\b' }
+- { name: "SQL Server", match: '\bSQL Server\b|\bMS ?SQL\b' }
+- { name: "T-SQL", match: '\bT-?SQL\b|\bTransact-SQL\b' }
+- { name: "Stored procedures", match: '\bstored proc' }
+- { name: "Oracle", match: '\bOracle\b' }
+- { name: "PL/SQL", match: '\bPL/?SQL\b' }
+- { name: "PostgreSQL", match: '\bPostgres' }
+- { name: "MySQL", match: '\bMySQL\b' }
+- { name: "MongoDB", match: '\bMongo' }
+- { name: "Cosmos DB", match: '\bCosmos ?DB\b' }
+- { name: "Redis", match: '\bRedis\b' }
+- { name: "SSIS", match: '\bSSIS\b' }
+- { name: "SSRS", match: '\bSSRS\b' }
+- { name: "SSAS", match: '\bSSAS\b' }
+- { name: "ETL", match: '\bETL\b' }
+- { name: "Power BI", match: '\bPower ?BI\b' }
+- { name: "Data warehouse", match: '\bdata warehous' }
+- { name: "Azure", match: '\bAzure\b' }
+- { name: "Azure DevOps", match: '\bAzure DevOps\b' }
+- { name: "Azure Functions", match: '\bAzure Functions?\b|\bFunction Apps?\b' }
+- { name: "App Service", match: '\bApp Services?\b', exact_case: true }
+- { name: "Data Factory", match: '\bData Factory\b|\bADF\b' }
+- { name: "Azure SQL", match: '\bAzure SQL\b' }
+- { name: "Service Bus", match: '\bService Bus\b' }
+- { name: "Databricks", match: '\bDatabricks\b' }
+- { name: "Snowflake", match: '\bSnowflake\b' }
+- { name: "AWS", match: '\bAWS\b|\bAmazon Web Services\b' }
+- { name: "GCP", match: '\bGCP\b|\bGoogle Cloud\b' }
+- { name: "Bicep / ARM", match: '\bBicep\b|\bARM templates?\b' }
+- { name: "Terraform", match: '\bTerraform\b' }
+- { name: "Docker", match: '\bDocker\b|\bcontaineri[sz]' }
+- { name: "Kubernetes", match: '\bKubernetes\b|\bAKS\b|\bEKS\b|\bk8s\b' }
+- { name: "CI/CD", match: '\bCI ?/ ?CD\b|\bcontinuous (?:integration|delivery|deployment)\b' }
+- { name: "Git", match: '\bGit\b|\bGitHub\b|\bGitLab\b', exact_case: true }
+- { name: "GitHub Actions", match: '\bGitHub Actions\b' }
+- { name: "Jenkins", match: '\bJenkins\b' }
+- { name: "JavaScript", match: '\bJavaScript\b' }
+- { name: "TypeScript", match: '\bTypeScript\b' }
+- { name: "React", match: '\bReact(?:\.?[jJ][sS])?\b|\bREACT\b', exact_case: true }
+- { name: "Angular", match: '\bAngular(?:JS)?\b' }
+- { name: "Vue", match: '\bVue(?:\.?js)?\b' }
+- { name: "Node.js", match: '\bNode\.?js\b' }
+- { name: "HTML / CSS", match: '\bHTML5?\b|\bCSS3?\b' }
+- { name: "jQuery", match: '\bjQuery\b' }
+- { name: "Python", match: '\bPython\b' }
+- { name: "Java", match: '\bJava\b' }
+- { name: "Spring", match: '\bSpring (?:Boot|Framework|MVC|Cloud)\b' }
+- { name: "PHP", match: '\bPHP\b' }
+- { name: "C++", match: '\bC\+\+' }
+- { name: "Go", match: '\bGolang\b' }
+- { name: "PowerShell", match: '\bPowerShell\b' }
+- { name: "REST", match: '\bREST\b|\bREST[Ff]ul\b|\bRestful\b', exact_case: true }
+- { name: "SOAP", match: '\bSOAP\b', exact_case: true }
+- { name: "GraphQL", match: '\bGraphQL\b' }
+- { name: "XML", match: '\bXML\b' }
+- { name: "JSON", match: '\bJSON\b' }
+- { name: "Microservices", match: '\bmicro-?services?\b' }
+- { name: "RabbitMQ", match: '\bRabbitMQ\b' }
+- { name: "Kafka", match: '\bKafka\b' }
+- { name: "Event-driven", match: '\bevent[- ]driven\b' }
+- { name: "Unit testing", match: '\bunit[- ]test|\bxUnit\b|\bNUnit\b|\bMSTest\b' }
+- { name: "Playwright", match: '\bPlaywright\b' }
+- { name: "Selenium", match: '\bSelenium\b' }
+- { name: "Test automation", match: '\btest automation\b|\bautomated test' }
+- { name: "Agile", match: '\bAgile\b' }
+- { name: "Scrum", match: '\bScrum\b' }
+- { name: "Jira", match: '\bJira\b' }
+- { name: "OAuth / OIDC", match: '\bOAuth|\bOpenID\b|\bOIDC\b|\bJWT\b' }
+- { name: "Entra ID / Active Directory", match: '\bEntra\b|\bActive Directory\b|\bAzure AD\b' }
+- { name: "LLM / generative AI", match: '\bOpenAI\b|\bLLMs?\b|\bgenerative AI\b|\bGen ?AI\b|\bRAG\b|\bprompt engineering\b' }
+- { name: "AI coding tools", match: '\b(?:GitHub|AI) Copilot\b|\bClaude Code\b|\bCursor (?:AI|IDE)\b|\bAI[- ]assisted (?:development|coding|engineering)\b|\bAI coding\b' }
+- { name: "HL7 / FHIR", match: '\bHL7\b|\bFHIR\b' }
+- { name: "EDI", match: '\bEDI\b', exact_case: true }
+- { name: "Dynamics 365", match: '\bDynamics (?:365|CRM|AX|NAV|GP)\b|\bD365\b' }
+- { name: "Power Apps", match: '\bPower ?Apps\b' }
+- { name: "Power Automate", match: '\bPower Automate\b' }
+- { name: "SharePoint", match: '\bSharePoint\b' }
+- { name: "Salesforce", match: '\bSalesforce\b' }
+- { name: "Performance tuning", match: '\b(?:performance|query|index) (?:tun|optimi[sz])' }
+- { name: "Code review", match: '\b(?:code|peer) reviews?\b' }
+- { name: "OOP / design patterns", match: '\b[Oo]bject[- ][Oo]riented\b|\bOOP\b|\bOOD\b|\bSOLID\b|\b[Dd]esign [Pp]atterns?\b', exact_case: true }
+- { name: "Production support", match: '\bproduction support\b|\bapplication support\b|\bon-?call\b' }
+- { name: "ITIL", match: '\bITIL\b' }
+- { name: "Help desk / ticketing", match: '\bhelp ?desk\b|\bservice desk\b|\bticketing\b|\bServiceNow\b' }
+- { name: "Microsoft 365", match: '\b(?:Microsoft|Office) 365\b|\b[MO]365\b' }
+- { name: "Networking", match: '\bTCP/?IP\b|\bDNS\b|\bDHCP\b|\bVPN\b' }

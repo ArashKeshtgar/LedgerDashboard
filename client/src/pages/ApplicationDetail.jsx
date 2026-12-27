@@ -24,6 +24,7 @@ import { trackOf } from "../track.js";
 import SaveToPcButton from "../components/SaveToPcButton.jsx";
 import PackageCostCard from "../components/PackageCostCard.jsx";
 import SimilarPostingsCard from "../components/SimilarPostingsCard.jsx";
+import PostingCheckCard from "../components/PostingCheckCard.jsx";
 import InterviewsCard from "../components/InterviewsCard.jsx";
 import { BankBar, unlockFor, useBank } from "../components/BankBar.jsx";
 import { BetChip, BetOdds, BetResult, GuessInput } from "../components/Bet.jsx";
@@ -1000,6 +1001,8 @@ export default function ApplicationDetail() {
       )}
 
       <SimilarPostingsCard folder={app.folder} stageLabels={stageLabels} />
+
+      {packageBuilt && <PostingCheckCard folder={app.folder} builtKey={app.usage?.calls} />}
 
       {app.matchReport && (
         <div className="card mb-4">

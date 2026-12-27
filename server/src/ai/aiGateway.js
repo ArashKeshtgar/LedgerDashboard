@@ -34,7 +34,9 @@ export class AiGateway {
     return this.policy.requestFor(model, tool, maxTokens);
   }
 
-  createMessage(request) {
-    return this.client.messages.create(request);
+  // Streamed, but answers with the whole message: the SDK refuses a plain
+  // request whose max_tokens is above ~21,000, and Opus builds need more.
+  async createMessage(request) {
+    return this.client.messages.stream(request).finalMessage();
   }
 }

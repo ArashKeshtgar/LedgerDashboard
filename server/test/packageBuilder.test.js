@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "fs";
+import { existsSync, readFileSync, readdirSync } from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PackageBuildError, PackageBuilder } from "../src/services/packageBuilder.js";
@@ -46,6 +46,17 @@ describe("PackageBuilder", () => {
     const err = await builder(async () => {}).build("m", job({ folder: "2026-01-01__No__Where" })).catch((e) => e);
     expect(err).toBeInstanceOf(PackageBuildError);
     expect(err.status).toBe(404);
+  });
+
+  it("says the package was cut off, and keeps that in the folder", async () => {
+    const b = builder(async () => ({ stop_reason: "max_tokens", usage: {}, content: [{ type: "thinking", thinking: "" }] }));
+    const err = await b.build("claude-opus-5-5", job()).catch((e) => e);
+    // A PackageBuildError: http/errors.js shows its message in production too.
+    expect(err).toBeInstanceOf(PackageBuildError);
+    expect(err.status).toBe(502);
+    expect(err.message).toMatch(/cut off/);
+    const saved = path.join(data.engine, "applications", FOLDER_A, "build_error.json");
+    expect(JSON.parse(readFileSync(saved, "utf-8"))).toMatchObject({ stage: "model-no-package", details: [err.message] });
   });
 
   it("leaves no temporary plan behind when the repair turn is refused", async () => {

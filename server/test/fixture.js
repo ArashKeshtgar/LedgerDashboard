@@ -132,11 +132,15 @@ export function fakeAnthropic(inputFor) {
   const calls = [];
   return {
     calls,
-    messages: {
-      create: async (req) => {
-        calls.push(req);
-        return { content: [{ type: "tool_use", input: await inputFor(req) }] };
-      },
-    },
+    messages: fakeMessages(async (req) => {
+      calls.push(req);
+      return { content: [{ type: "tool_use", input: await inputFor(req) }] };
+    }),
   };
+}
+
+// The part of the SDK's `client.messages` the gateway uses, answering with
+// whatever `reply(req)` returns.
+export function fakeMessages(reply) {
+  return { stream: (req) => ({ finalMessage: async () => reply(req) }) };
 }

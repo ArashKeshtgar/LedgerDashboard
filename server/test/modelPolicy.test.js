@@ -1,7 +1,10 @@
+import { createServer } from "http";
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { ModelPolicy, MODELS, UnknownModelError } from "../src/ai/modelPolicy.js";
 import { AiGateway, MissingApiKeyError } from "../src/ai/aiGateway.js";
 import { costOf } from "../src/aiUsage.js";
+import { fakeMessages } from "./fixture.js";
 
 describe("ModelPolicy", () => {
   const policy = new ModelPolicy();
@@ -28,7 +31,7 @@ describe("ModelPolicy", () => {
       model: "claude-haiku-5-5", max_tokens: 4096, tool_choice: { type: "tool", name: "submit_analysis" },
     });
     expect(policy.requestFor("claude-opus-5-5", "submit_package", 4096)).toMatchObject({
-      tool_choice: { type: "auto" }, max_tokens: 16000,
+      tool_choice: { type: "auto" }, max_tokens: 32000,
     });
   });
 
@@ -57,8 +60,54 @@ describe("AiGateway", () => {
 
   it("sends requests through the client it was given", async () => {
     const sent = [];
-    const ai = new AiGateway({ client: { messages: { create: async (r) => (sent.push(r), { ok: true }) } } });
+    const ai = new AiGateway({ client: { messages: fakeMessages((r) => (sent.push(r), { ok: true })) } });
     expect(await ai.createMessage({ model: "x" })).toEqual({ ok: true });
     expect(sent).toEqual([{ model: "x" }]);
+  });
+
+  // The real SDK against a local server: it throws before sending when a
+  // request with Opus's max_tokens is not streamed.
+  it("sends an Opus-sized request and puts the streamed reply back together", async () => {
+    const events = [
+      { type: "message_start", message: { id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, cache_read_input_tokens: 7, cache_creation_input_tokens: 0, output_tokens: 1 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sig" } },
+      { type: "content_block_stop", index: 0 },
+      { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "t1", name: "submit_package", input: {} } },
+      { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"summary":' } },
+      { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '"x"}' } },
+      { type: "content_block_stop", index: 1 },
+      { type: "message_delta", delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 20000 } },
+      { type: "message_stop" },
+    ];
+    const bodies = [];
+    const api = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        bodies.push(JSON.parse(body));
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""));
+      });
+    });
+    await new Promise((done) => api.listen(0, "127.0.0.1", done));
+    try {
+      const client = new Anthropic({ apiKey: "test", baseURL: `http://127.0.0.1:${api.address().port}` });
+      const ai = new AiGateway({ client });
+      const request = { ...ai.requestFor("claude-opus-5-5", "submit_package", 16000), messages: [{ role: "user", content: "hi" }] };
+      const message = await ai.createMessage(request);
+      expect(message).toMatchObject({
+        stop_reason: "tool_use",
+        usage: { input_tokens: 5, cache_read_input_tokens: 7, output_tokens: 20000 },
+      });
+      // The repair turn sends this content back, so it must be whole.
+      expect(JSON.parse(JSON.stringify(message.content))).toEqual([
+        { type: "thinking", thinking: "", signature: "sig" },
+        { type: "tool_use", id: "t1", name: "submit_package", input: { summary: "x" } },
+      ]);
+      expect(bodies).toEqual([{ ...request, stream: true }]);
+    } finally {
+      await new Promise((done) => api.close(done));
+    }
   });
 });

@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import { FOLDER_A, FOLDER_B, fakeAnthropic, makeDataDir, startApp, testConfig } from "./fixture.js";
+import { FOLDER_A, FOLDER_B, fakeAnthropic, fakeMessages, makeDataDir, startApp, testConfig } from "./fixture.js";
 import { bankView } from "../src/bank.js";
 import { importNextActionEstimates } from "../src/estimate.js";
 import { createCsvStore } from "../src/stores/csvStore.js";
@@ -59,12 +59,10 @@ describe("the Analyze bet", () => {
   const pricedClaude = (scores) => {
     const left = [...scores];
     return {
-      messages: {
-        create: async () => ({
-          model: "claude-sonnet-5", usage: { input_tokens: 1000, output_tokens: 1000 },
-          content: [{ type: "tool_use", input: analysis(left.shift()) }],
-        }),
-      },
+      messages: fakeMessages(() => ({
+        model: "claude-sonnet-5", usage: { input_tokens: 1000, output_tokens: 1000 },
+        content: [{ type: "tool_use", input: analysis(left.shift()) }],
+      })),
     };
   };
   const draft = async (score) =>
@@ -183,7 +181,7 @@ describe("the Analyze bet", () => {
   it("locks an empty bank until unlocked, and the real-money cap for good", async () => {
     let calls = 0;
     const claude = pricedClaude([40, 40, 40, 80]);
-    const counted = { messages: { create: (r) => { calls++; return claude.messages.create(r); } } };
+    const counted = { messages: { stream: (r) => { calls++; return claude.messages.stream(r); } } };
     server = await start(testConfig(data.root), { anthropic: counted });
     expect((await settings({ budget: 0.05 })).status).toBe(400);
     const tiny = path.join(data.engine, "applications", "_game", "settings.json");
@@ -560,16 +558,14 @@ describe("resume engine", () => {
   it("files each Claude call's cost with its package and totals the month", async () => {
     const anthropic = {
       calls: [],
-      messages: {
-        create: async () => ({
-          model: "claude-sonnet-5",
-          usage: { input_tokens: 1000, cache_read_input_tokens: 20000, cache_creation_input_tokens: 0, output_tokens: 2000 },
-          content: [{ type: "tool_use", input: {
-            base_variant: "dotnet_azure", match_score: 70, recommendation: "apply",
-            reasoning: "Ok.", gaps: [], gap_tags: [],
-          } }],
-        }),
-      },
+      messages: fakeMessages(() => ({
+        model: "claude-sonnet-5",
+        usage: { input_tokens: 1000, cache_read_input_tokens: 20000, cache_creation_input_tokens: 0, output_tokens: 2000 },
+        content: [{ type: "tool_use", input: {
+          base_variant: "dotnet_azure", match_score: 70, recommendation: "apply",
+          reasoning: "Ok.", gaps: [], gap_tags: [],
+        } }],
+      })),
     };
     server = await start(testConfig(data.root, { aiMonthlyBudget: 20 }), { anthropic });
     const ai = { "X-AI-Request": "app" };

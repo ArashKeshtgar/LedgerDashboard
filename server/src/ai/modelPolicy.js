@@ -12,6 +12,9 @@ export class UnknownModelError extends Error {}
 // (the prompts name the one tool to call), an explicit effort (its default is
 // medium) and room for the thinking in max_tokens. Sonnet 5 and Haiku 5.5
 // accept a forced tool.
+// 32000: 15 Opus builds used 11,500-15,900 tokens, and one posting hit the
+// old limit of 16000 twice, paid for and thrown away (2026-12-26). Only what
+// is used is billed.
 const forcedTool = (id) => (tool, maxTokens) => ({
   model: id,
   max_tokens: maxTokens,
@@ -35,7 +38,7 @@ export const MODELS = {
     cost: { analyze: "$0.15", build: "$0.44" },
     request: () => ({
       model: "claude-opus-5-5",
-      max_tokens: 16000,
+      max_tokens: 32000,
       output_config: { effort: "high" },
       tool_choice: { type: "auto" },
     }),

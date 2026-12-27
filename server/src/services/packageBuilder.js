@@ -200,14 +200,7 @@ export class PackageBuilder {
       const message = await this.ai.createMessage(request);
       logUsage("build", message);
       recordUsage(folderPath, usageRecord(attempt ? "build-repair" : "build", message, request.model));
-      if (message.stop_reason === "refusal") {
-        throw new Error("The model declined to build this package (refusal) — nothing was written, try again");
-      }
-      if (message.stop_reason === "max_tokens") {
-        throw new Error("The package was cut off (max_tokens) — nothing was written, try again");
-      }
-      const toolUse = message.content.find((b) => b.type === "tool_use");
-      if (!toolUse) throw new Error("Model did not return a structured package");
+      const toolUse = this.#packageCall(job.folder, folderPath, message, request);
       generated = normalizePackageInput(toolUse.input);
 
       const plan = {
@@ -253,6 +246,26 @@ export class PackageBuilder {
       ];
     }
     return { generated, validation };
+  }
+
+  // The submit_package call in Claude's reply. A reply without a usable one is
+  // a PackageBuildError, so the page says what happened: in production a plain
+  // Error only shows "Internal server error", for a call that was paid for.
+  #packageCall(folder, folderPath, message, request) {
+    const toolUse = message.content.find((b) => b.type === "tool_use");
+    let problem = null;
+    if (message.stop_reason === "refusal") {
+      problem = "Claude declined to build this package (refusal). Nothing was built.";
+    } else if (message.stop_reason === "max_tokens") {
+      problem =
+        `The package was cut off at the ${request.max_tokens}-token limit. Nothing was built. ` +
+        "Building again will probably stop at the same place; try the other model.";
+    } else if (!toolUse) {
+      problem = "Claude did not return a package. Nothing was built — click Build again.";
+    }
+    if (!problem) return toolUse;
+    this.#saveBuildError(folder, folderPath, "model-no-package", [problem]);
+    throw new PackageBuildError(502, problem);
   }
 
   // What the package leaves out, worded as a guardian error for the repair

@@ -303,6 +303,9 @@ export const fetchUsage = (month) => request("GET", `/api/usage${month ? `?month
 export const fetchUsageCalls = (since) => request("GET", `/api/usage/calls${since ? `?since=${since}` : ""}`);
 export const fetchSimilar = (folder) => request("GET", `/api/applications/${encodeURIComponent(folder)}/similar`);
 
+export const fetchLinkedInCheck = () => request("GET", "/api/recruiters/linkedin-check");
+export const saveLinkedInCheck = (ticks) => request("POST", "/api/recruiters/linkedin-check", ticks);
+
 const wayInUrl = (folder) => `/api/applications/${encodeURIComponent(folder)}/way-in`;
 export const fetchWayIn = (folder) => request("GET", wayInUrl(folder));
 export const addWayInPerson = (folder, person) => request("POST", `${wayInUrl(folder)}/people`, person);

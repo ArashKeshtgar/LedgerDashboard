@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchApplications, fetchMotivation } from "../api.js";
+import { Link } from "react-router-dom";
+import { fetchLinkedInCheck, fetchApplications, fetchMotivation } from "../api.js";
 
 // One line a day, chosen by date on the server so it doesn't reshuffle
 // on every page load. ‹ › browse the other lines without changing
@@ -36,6 +37,7 @@ export default function DailyLine() {
   const [quote, setQuote] = useState(null);
   const [shift, setShift] = useState(0);
   const [counts, setCounts] = useState(null);
+  const [linkedin, setLinkedin] = useState(null);
   const [hidden, setHidden] = useState(readHidden);
 
   useEffect(() => {
@@ -46,6 +48,15 @@ export default function DailyLine() {
     fetchApplications()
       .then((rows) => setCounts(todayCounts(Array.isArray(rows) ? rows : rows.rows || [])))
       .catch(() => {});
+  }, []);
+
+  // Asked again when something changes on the Recruiters page, so the
+  // reminder goes away without a reload.
+  useEffect(() => {
+    const load = () => fetchLinkedInCheck().then(setLinkedin).catch(() => {});
+    load();
+    window.addEventListener("recruiters-changed", load);
+    return () => window.removeEventListener("recruiters-changed", load);
   }, []);
 
   if (!quote || !quote.text) return null;
@@ -98,9 +109,18 @@ export default function DailyLine() {
 
       {counts && (
         <footer className="daily-line-chips">
-          {chips.length > 0
-            ? chips.map((c) => <span key={c} className="daily-line-chip">{c}</span>)
-            : <span className="daily-line-chip daily-line-chip-calm">✅ Nothing overdue today</span>}
+          {chips.map((c) => <span key={c} className="daily-line-chip">{c}</span>)}
+          {linkedin?.toAnswer > 0 && (
+            <Link to="/recruiters" className="daily-line-chip">
+              ✉️ {linkedin.toAnswer} {linkedin.toAnswer === 1 ? "person" : "people"} waiting for your answer
+            </Link>
+          )}
+          {linkedin?.due && (
+            <Link to="/recruiters" className="daily-line-chip">🔄 Check LinkedIn: who accepted, who wrote?</Link>
+          )}
+          {chips.length === 0 && !linkedin?.due && !linkedin?.toAnswer && (
+            <span className="daily-line-chip daily-line-chip-calm">✅ Nothing overdue today</span>
+          )}
         </footer>
       )}
     </section>

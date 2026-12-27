@@ -17,7 +17,7 @@ import { PDFDocument } from "pdf-lib";
 import { combineCoverLetterAndResume, combineCoverLetterAndResumeDocx } from "../src/combinePackage.js";
 import { spawnSync } from "child_process";
 import { findPython } from "../src/process.js";
-import { nextStep, planToday } from "../src/recruiterNext.js";
+import { linkedinCheck, nextStep, planToday } from "../src/recruiterNext.js";
 import { groupRejections, isReviewed, parseReport, reasonBucket, weeklyTrend } from "../src/rejections.js";
 
 describe("csv", () => {
@@ -477,14 +477,46 @@ describe("recruiter next step", () => {
   it("walks connect → wait → stale → first message → follow-up → check-in", () => {
     expect(nextStep(base, today)).toEqual({ step: "connect", due: "2026-10-01" });
     expect(nextStep({ ...base, connect_sent: "2026-10-01" }, today).step).toBe("wait_accept");
-    expect(nextStep({ ...base, connect_sent: "2026-09-20" }, today)).toEqual({ step: "stale", due: "2026-10-04" });
+    expect(nextStep({ ...base, connect_sent: "2026-09-20" }, today)).toEqual({ step: "stale", due: "" });
     expect(nextStep({ ...base, connect_sent: "2026-10-01", connect_accepted: "2026-10-02" }, today))
       .toEqual({ step: "first_message", due: "2026-10-03" });
     expect(nextStep({ ...base, connect_accepted: "2026-10-02", followup_sent: "2026-10-05" }, today))
       .toEqual({ step: "followup", due: "2026-10-12" });
+    // they answered, or wrote first: your turn, until you write back
+    expect(nextStep({ ...base, followup_sent: "2026-10-01", replied: "2026-10-05" }, today))
+      .toEqual({ step: "answer", due: "2026-10-05" });
+    expect(nextStep({ ...base, connect_accepted: "2026-10-02", replied: "2026-10-05" }, today).step).toBe("answer");
+    expect(nextStep({ ...base, followup_sent: "2026-10-05", replied: "2026-10-05" }, today).step).toBe("checkin");
     // a check-in stamped after the reply moves the next one forward
     expect(nextStep({ ...base, followup_sent: "2026-10-06", replied: "2026-09-01" }, today))
       .toEqual({ step: "checkin", due: "2026-11-03" });
+  });
+
+  it("asks for a weekly look at LinkedIn: who accepted, who wrote", () => {
+    const row = (id, over) => ({ ...base, id, ...over });
+    const rows = [
+      row("old", { connect_sent: "2026-09-20" }), row("new", { connect_sent: "2026-10-07" }), base,
+      row("yes", { connect_sent: "2026-09-20", connect_accepted: "2026-09-22" }),
+      row("wrote", { connect_accepted: "2026-09-25", replied: "2026-10-01" }),
+      row("expired", { connect_sent: "2026-01-05" }),
+    ];
+    const first = linkedinCheck(rows, today);
+    expect(first.invited.map((r) => r.id)).toEqual(["new", "old"]);
+    expect(first.connected.map((r) => r.id)).toEqual(["yes"]); // "wrote" is already waiting for an answer
+    expect(first).toMatchObject({ due: true, nextCheck: "2026-09-27", toAnswer: 1 });
+    expect(linkedinCheck(rows, today, "2026-10-02")).toMatchObject({ due: false, nextCheck: "2026-10-09" });
+    expect(linkedinCheck(rows, "2026-10-09", "2026-10-02").due).toBe(true);
+    // a fresh invite isn't due just because the last look was long ago
+    expect(linkedinCheck([row("new", { connect_sent: "2026-10-07" })], today, "2026-08-01").due).toBe(false);
+    expect(linkedinCheck([base], today)).toMatchObject({ due: false, invited: [], connected: [] });
+  });
+
+  it("puts someone who wrote to you before older work", () => {
+    const rows = [
+      { ...base, id: "f", name: "F", connect_accepted: "2026-09-01", followup_sent: "2026-09-05" },
+      { ...base, id: "a", name: "A", connect_accepted: "2026-09-01", replied: "2026-10-07" },
+    ];
+    expect(planToday(rows, today, 0).today).toEqual(["a", "f"]);
   });
 
   it("lists due work first and caps new connects at what is left today", () => {

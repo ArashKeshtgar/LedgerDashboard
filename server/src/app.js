@@ -16,6 +16,7 @@ import { installAiGate } from "./http/aiGate.js";
 import { installAuth } from "./http/auth.js";
 import { createErrorSender } from "./http/errors.js";
 import { originGuard } from "./security.js";
+import { LinkedInCheckService } from "./services/linkedinCheckService.js";
 import { AnalysisService } from "./services/analysisService.js";
 import { enginePaths } from "./services/enginePaths.js";
 import { GameService } from "./services/gameService.js";
@@ -72,6 +73,7 @@ function createContext(cfg, deps) {
     game: new GameService({ ledger, applicationsDir: paths.applications }),
     packages: new PackageBuilder({ ai, cfg, gapTags, ledger, paths, profile }),
     wayIn: new WayInService({ ledger, store, paths }),
+    linkedinCheck: new LinkedInCheckService({ store, dailyDir: paths.daily }),
     sendError: createErrorSender(cfg),
   };
 }

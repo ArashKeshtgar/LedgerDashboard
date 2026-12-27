@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
+import { todayISO } from "../src/text.js";
 import { FOLDER_A, FOLDER_B, fakeAnthropic, fakeMessages, makeDataDir, startApp, testConfig } from "./fixture.js";
 import { bankView } from "../src/bank.js";
 import { importNextActionEstimates } from "../src/estimate.js";
@@ -1277,6 +1278,36 @@ describe("recruiters", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).stage).toBe("connect_sent");
     expect((await server.call("POST", "/api/recruiters/0", { body: { field: "replied" } })).status).toBe(404);
+  });
+
+  it("marks who accepted and who wrote, then asks again a week later", async () => {
+    server = await start(testConfig(data.root));
+    await server.call("POST", "/api/recruiters", {
+      body: { rows: [{ name: "Bob Ray", company: "Globex", linkedin_url: "https://linkedin.com/in/bob" }] },
+    });
+    const url = "/api/recruiters/linkedin-check";
+    const post = async (body) => (await server.call("POST", url, { body })).json();
+    const view = async () => (await server.call("GET", url)).json();
+    expect(await view()).toMatchObject({ invited: [], connected: [], due: false });
+
+    const { rows } = await (await server.call("GET", "/api/recruiters")).json();
+    for (const r of rows) await server.call("POST", `/api/recruiters/${r.id}`, { body: { field: "connect_sent" } });
+    expect((await view()).invited).toHaveLength(2);
+
+    expect((await server.call("POST", url, { body: { accepted: "all" } })).status).toBe(400);
+    // nobody can have written before accepting, so that tick is ignored
+    const saved = await post({ accepted: [rows[0].id, "unknown"], wrote: [rows[1].id] });
+    expect(saved).toMatchObject({ accepted: 1, wrote: 0, due: false, lastChecked: todayISO() });
+    expect(saved.invited.map((r) => r.id)).toEqual([rows[1].id]);
+    expect(saved.connected.map((r) => r.id)).toEqual([rows[0].id]);
+
+    expect(await post({ wrote: [rows[0].id] })).toMatchObject({ accepted: 0, wrote: 1, connected: [] });
+    const after = await (await server.call("GET", "/api/recruiters")).json();
+    expect(after.funnel).toMatchObject({ connect_sent: 2, connect_accepted: 1, accepted_of_sent: 1 });
+    expect(after.rows.find((r) => r.id === rows[0].id).next.step).toBe("answer");
+    expect(after.today[0]).toBe(rows[0].id);
+    const file = JSON.parse(readFileSync(path.join(data.engine, "daily", "linkedin_check.json"), "utf-8"));
+    expect(file).toEqual({ date: todayISO(), accepted: 0, wrote: 1 });
   });
 
   // Moved to "applied" long enough ago that the follow-up is due.

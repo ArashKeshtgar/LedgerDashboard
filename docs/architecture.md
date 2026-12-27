@@ -24,6 +24,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 | Fact bank and which facts a variant may use | `services/factBank.js` |
 | Bets, bank, a posting's bet | `services/gameService.js` |
 | "Way in" card: who to write to, drafts, what was sent (`applications/<folder>/way_in.json`) | `services/wayInService.js` (rules in `domain/wayIn.js`) |
+| Weekly LinkedIn check, who accepted and who wrote (`daily/linkedin_check.json`) | `services/linkedinCheckService.js` (rule in `recruiterNext.js`) |
 | Engine folder paths | `services/enginePaths.js` |
 | Which model a user gets | `ai/modelPolicy.js` |
 | One person's résumé rules (`engine/profile.yml`; example in `server/profile.example.yml`) | `domain/resumeProfile.js` |
@@ -52,7 +53,7 @@ stores/     the data store: CSV files or SQL Server, same interface
 
 - `installAuth` runs before every router.
 - `installAiGate` runs before `assistant.js` and `packages.js`.
-- In `recruiters.js`, `/recruiters/lookups` is registered before `/recruiters/:id`.
+- In `recruiters.js`, `/recruiters/lookups` and `/recruiters/linkedin-check` are registered before `/recruiters/:id`.
 - In `nightly.js`, `/nightly/settings` is registered before `/nightly/:date/report`.
 
 ## Next

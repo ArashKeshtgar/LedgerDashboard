@@ -201,8 +201,9 @@ function AddPersonForm({ kinds, first, busy, onAdd, onCancel }) {
 function statusLine(p) {
   switch (p.next.step) {
     case "wait_accept": return "Your invite is waiting. When they accept, mark it here and the message is ready.";
-    case "stale": return "They haven't accepted in two weeks. Someone else at the company is a better use of your time.";
+    case "stale": return "No accept marked in two weeks. Look for them in your LinkedIn Connections; if they aren't there, write to someone else.";
     case "followup": return p.suggested ? "A week without an answer: one short follow-up." : `Message sent. If there's no answer, follow up on ${p.next.due}.`;
+    case "answer": return "They wrote to you. Answer them where they wrote, then log it here.";
     case "checkin": return "They replied. Carry on the conversation where they answered.";
     default: return null;
   }

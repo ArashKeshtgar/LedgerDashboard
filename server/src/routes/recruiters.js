@@ -48,6 +48,9 @@ export function registerRecruiterRoutes(app, ctx) {
         added: rows.length,
         connect_sent: rows.filter((r) => r.connect_sent).length,
         connect_accepted: rows.filter((r) => r.connect_accepted).length,
+        // Some connections never came from an invite logged here, so the
+        // accept rate counts only the ones that did.
+        accepted_of_sent: rows.filter((r) => r.connect_sent && r.connect_accepted).length,
         followup_sent: rows.filter((r) => r.followup_sent).length,
         replied: rows.filter((r) => r.replied).length,
       };
@@ -60,6 +63,30 @@ export function registerRecruiterRoutes(app, ctx) {
         daily: { sent: sentToday, cap: CONNECT_DAILY_CAP },
         weekly: { sent: sentThisWeek, cap: CONNECT_WEEKLY_CAP, hardCap: 100, weekStart },
       });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // GET /api/recruiters/linkedin-check - who may have accepted or written, and
+  // whether the weekly look at LinkedIn is due (services/linkedinCheckService.js)
+  app.get("/api/recruiters/linkedin-check", async (req, res) => {
+    try {
+      res.json(await ctx.linkedinCheck.view());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // POST /api/recruiters/linkedin-check { accepted: [id], wrote: [id] }
+  // Both empty = looked, nothing new.
+  app.post("/api/recruiters/linkedin-check", async (req, res) => {
+    try {
+      const { accepted = [], wrote = [] } = req.body || {};
+      if (![accepted, wrote].every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string"))) {
+        return res.status(400).json({ error: "accepted and wrote must be lists of ids" });
+      }
+      res.json(await ctx.linkedinCheck.save({ accepted, wrote }));
     } catch (err) {
       sendError(res, err);
     }

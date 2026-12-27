@@ -1,14 +1,8 @@
 import { useEffect, useState } from "react";
 import { addRecruiter, fetchRecruiters, updateRecruiterStatus } from "../api.js";
+import LinkedInCheckCard from "../components/LinkedInCheckCard.jsx";
+import PeopleTable from "../components/PeopleTable.jsx";
 import WayInPanel from "../components/WayInPanel.jsx";
-
-const STAGES = [
-  { key: "added", label: "Added", icon: "📇", color: "#898781" },
-  { key: "connect_sent", label: "Connect sent", icon: "📨", color: "#2a78d6" },
-  { key: "connect_accepted", label: "Accepted", icon: "🤝", color: "#5598e7" },
-  { key: "followup_sent", label: "Follow-up sent", icon: "💬", color: "#fab219" },
-  { key: "replied", label: "Replied", icon: "✅", color: "#0ca30c" },
-];
 
 function Gauge({ label, sent, cap, hardCap }) {
   const pct = Math.min(100, Math.round((sent / cap) * 100));
@@ -62,18 +56,6 @@ function CopyButton({ text, label }) {
     >
       {copied ? "✅ Copied" : `📋 ${label}`}
     </button>
-  );
-}
-
-function StageBadge({ stage }) {
-  const s = STAGES.find((x) => x.key === stage) || STAGES[0];
-  return (
-    <span
-      className="badge rounded-pill"
-      style={{ background: s.color, color: "#fff" }}
-    >
-      {s.icon} {s.label}
-    </span>
   );
 }
 
@@ -195,7 +177,7 @@ function TodayCard({ rows, todayIds, queuedConnects, busyId, onDone }) {
               {r.next.step === "connect" && (
                 <span className="small text-muted">Connect → «Send without a note»</span>
               )}
-              {r.next.step !== "connect" && (r.followup_note || r.connect_note) && (
+              {!["connect", "answer"].includes(r.next.step) && (r.followup_note || r.connect_note) && (
                 <CopyButton text={r.followup_note || r.connect_note} label="Message" />
               )}
               {r.next.field && (
@@ -205,7 +187,7 @@ function TodayCard({ rows, todayIds, queuedConnects, busyId, onDone }) {
                   disabled={busyId === r.id}
                   onClick={() => onDone(r, r.next.field)}
                 >
-                  ✓ Done
+                  {r.next.step === "answer" ? "✓ I answered" : "✓ Done"}
                 </button>
               )}
             </li>
@@ -221,8 +203,6 @@ export default function RecruitersBoard() {
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [warning, setWarning] = useState(null);
-  const [query, setQuery] = useState("");
-  const [expandedId, setExpandedId] = useState(null);
 
   function load() {
     fetchRecruiters()
@@ -246,6 +226,7 @@ export default function RecruitersBoard() {
       const updated = await updateRecruiterStatus(row.id, field, true);
       if (updated.warning) setWarning(updated.warning);
       load();
+      window.dispatchEvent(new Event("recruiters-changed")); // the daily line and the weekly check
     } catch (e) {
       setError(e.message);
     } finally {
@@ -261,6 +242,7 @@ export default function RecruitersBoard() {
       const updated = await updateRecruiterStatus(row.id, field, nextValue);
       if (updated.warning) setWarning(updated.warning);
       load();
+      window.dispatchEvent(new Event("recruiters-changed")); // the daily line and the weekly check
     } catch (e) {
       setError(e.message);
     } finally {
@@ -268,13 +250,8 @@ export default function RecruitersBoard() {
     }
   }
 
-  const q = query.trim().toLowerCase();
-  const visible = rows.filter(
-    (r) => !q || `${r.name} ${r.company} ${r.title}`.toLowerCase().includes(q)
-  );
-
   const acceptRate = funnel.connect_sent
-    ? Math.round((funnel.connect_accepted / funnel.connect_sent) * 100)
+    ? Math.round((funnel.accepted_of_sent / funnel.connect_sent) * 100)
     : 0;
 
   return (
@@ -290,21 +267,13 @@ export default function RecruitersBoard() {
         </div>
       )}
 
+      <LinkedInCheckCard onSaved={load} />
+
       <WayInPanel />
 
       <TodayCard rows={rows} todayIds={today} queuedConnects={queuedConnects} busyId={busyId} onDone={handleDone} />
 
-      <div className="row g-3 mb-4">
-        {STAGES.map((s) => (
-          <div className="col-6 col-md" key={s.key}>
-            <div className="stat-card text-center" style={{ "--stat-accent": s.color }}>
-              <div className="stat-icon mb-1">{s.icon}</div>
-              <div className="text-muted small">{s.label}</div>
-              <div className="fs-4 fw-semibold">{funnel[s.key] ?? 0}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <PeopleTable rows={rows} busyId={busyId} onMark={handleMark} CopyButton={CopyButton} />
 
       <div className="row g-4 mb-4">
         <div className="col-lg-6">
@@ -327,137 +296,13 @@ export default function RecruitersBoard() {
             <div className="card-body text-center">
               <div className="fs-1 fw-semibold">{acceptRate}%</div>
               <div className="text-muted small">
-                {funnel.connect_accepted} of {funnel.connect_sent} connects sent were accepted. A realistic
+                {funnel.accepted_of_sent} of {funnel.connect_sent} connects sent were accepted. A realistic
                 rate is 20–30%.
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="text-muted mb-0">Target list ({visible.length})</h6>
-        <input
-          className="form-control"
-          style={{ maxWidth: 260 }}
-          placeholder="Search…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-
-      {visible.length === 0 ? (
-        <div className="text-muted small">
-          The list is empty. Add people in bulk with <code>recruiter_batch.py</code>, or one at a time with
-          “➕ New recruiter” at the top of the page.
-        </div>
-      ) : (
-        <div className="table-responsive">
-          <table className="table align-middle">
-            <thead className="table-light">
-              <tr>
-                <th>Name</th>
-                <th>Company / title</th>
-                <th>Status</th>
-                <th>Notes</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((r) => (
-                <>
-                  <tr key={r.id}>
-                    <td>
-                      {r.linkedin_url ? (
-                        <a href={r.linkedin_url} target="_blank" rel="noreferrer">
-                          {r.name}
-                        </a>
-                      ) : (
-                        r.name
-                      )}
-                    </td>
-                    <td>
-                      <div>{r.company}</div>
-                      <div className="text-muted small">{r.title}</div>
-                    </td>
-                    <td>
-                      <StageBadge stage={r.stage} />
-                      {r.next?.due && (
-                        <div className="text-muted small mt-1">
-                          {r.next.label} — {r.next.due}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <div className="d-flex gap-2 flex-wrap">
-                        <CopyButton text={r.connect_note} label="Connect" />
-                        <CopyButton text={r.followup_note} label="Follow-up" />
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link p-0"
-                          onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}
-                        >
-                          {expandedId === r.id ? "Hide text" : "Show text"}
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="d-flex gap-1 flex-wrap">
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${r.connect_sent ? "btn-primary" : "btn-outline-primary"}`}
-                          disabled={busyId === r.id}
-                          onClick={() => handleMark(r, "connect_sent")}
-                        >
-                          {r.connect_sent ? `✓ Sent ${r.connect_sent}` : "Mark sent"}
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${r.connect_accepted ? "btn-primary" : "btn-outline-secondary"}`}
-                          disabled={busyId === r.id || !r.connect_sent}
-                          onClick={() => handleMark(r, "connect_accepted")}
-                        >
-                          {r.connect_accepted ? `✓ Accepted` : "Mark accepted"}
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${r.followup_sent ? "btn-primary" : "btn-outline-secondary"}`}
-                          disabled={busyId === r.id || !r.connect_accepted}
-                          onClick={() => handleMark(r, "followup_sent")}
-                        >
-                          {r.followup_sent ? `✓ Followed up` : "Mark followed up"}
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${r.replied ? "btn-success" : "btn-outline-success"}`}
-                          disabled={busyId === r.id || !r.followup_sent}
-                          onClick={() => handleMark(r, "replied")}
-                        >
-                          {r.replied ? `✓ Replied` : "Mark replied"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  {expandedId === r.id && (
-                    <tr>
-                      <td colSpan={5} className="bg-light">
-                        <div className="small mb-2">
-                          <strong>Connect note</strong> ({(r.connect_note || "").length} characters):
-                          <div className="border rounded p-2 bg-white mt-1">{r.connect_note}</div>
-                        </div>
-                        <div className="small">
-                          <strong>Follow-up</strong>:
-                          <div className="border rounded p-2 bg-white mt-1">{r.followup_note}</div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }

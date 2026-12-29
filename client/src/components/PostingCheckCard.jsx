@@ -1,3 +1,4 @@
+import CollapsibleCard from "./CollapsibleCard.jsx";
 import { FactLink } from "./TruthBits.jsx";
 
 // The skills the posting names, against the résumé PDF as it was built.
@@ -33,7 +34,8 @@ const Facts = ({ skill }) => (
 );
 
 // `check` and `error` come from usePostingCheck, shared with the light above.
-export default function PostingCheckCard({ check, error }) {
+// `openWhen`: the light's link opens this card (CollapsibleCard).
+export default function PostingCheckCard({ check, error, openWhen }) {
   if (error) return <div className="alert alert-warning">Posting check: {error}</div>;
   if (!check?.ready) return null;
 
@@ -43,11 +45,8 @@ export default function PostingCheckCard({ check, error }) {
   const { asked, covered } = check.must;
 
   return (
-    <div className="card mb-4" id="posting-check">
-      <div className="card-header d-flex flex-wrap justify-content-between gap-2">
-        <span>Posting check</span>
-        {asked > 0 && <span className="small">{covered} of {asked} asked-for skills covered</span>}
-      </div>
+    <CollapsibleCard name="posting_check" title="Posting check" id="posting-check" openWhen={openWhen}
+      aside={asked > 0 && <span className="small">{covered} of {asked} asked-for skills covered</span>}>
       <div className="card-body">
         {check.spacedHeadings && (
           <div className="alert alert-warning py-2">
@@ -83,6 +82,6 @@ export default function PostingCheckCard({ check, error }) {
       <div className="card-footer small text-muted">
         Compares names from a fixed list of skills with the text of {check.file}. It is not an employer's own score.
       </div>
-    </div>
+    </CollapsibleCard>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CollapsibleCard from "./CollapsibleCard.jsx";
 import ContactEditor from "./ContactEditor.jsx";
 import { sourceLabel } from "../contact.js";
 
@@ -22,15 +23,16 @@ export default function ContactCard({ app, onSave }) {
   }
 
   return (
-    <div className="card mb-4">
-      <div className="card-header d-flex justify-content-between align-items-center">
-        <span>Hiring contact</span>
-        {!editing && (
-          <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setEditing(true)}>
-            ✏️ {app.contact_email || app.contact_name ? "Edit" : "Add"}
-          </button>
-        )}
-      </div>
+    <CollapsibleCard
+      name="contact"
+      title="Hiring contact"
+      openWhen={editing}
+      aside={!editing && (
+        <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setEditing(true)}>
+          ✏️ {app.contact_email || app.contact_name ? "Edit" : "Add"}
+        </button>
+      )}
+    >
       <div className="card-body">
         {editing ? (
           <ContactEditor initial={app} onSave={save} onCancel={() => { setEditing(false); setError(null); }}
@@ -58,6 +60,6 @@ export default function ContactCard({ app, onSave }) {
           </div>
         )}
       </div>
-    </div>
+    </CollapsibleCard>
   );
 }

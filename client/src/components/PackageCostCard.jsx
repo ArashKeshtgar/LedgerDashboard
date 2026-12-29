@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KIND_LABELS, usd } from "../costs.js";
+import CollapsibleCard from "./CollapsibleCard.jsx";
 
 // What Claude calls cost for this one package (analyze, re-analyze, build,
 // repair turns), from the package folder's own usage log.
@@ -8,11 +9,8 @@ export default function PackageCostCard({ usage }) {
   if (!usage || !usage.calls) return null;
 
   return (
-    <div className="card mb-4">
-      <div className="card-header d-flex justify-content-between align-items-center">
-        <span>💲 Claude cost for this package</span>
-        <span className="fw-semibold">{usd(usage.usd)}</span>
-      </div>
+    <CollapsibleCard name="cost" title="💲 Claude cost for this package"
+      aside={<span className="fw-semibold">{usd(usage.usd)}</span>}>
       <div className="card-body py-2">
         <div className="d-flex flex-wrap gap-2 align-items-center">
           {Object.entries(usage.byKind).map(([kind, v]) => (
@@ -55,6 +53,6 @@ export default function PackageCostCard({ usage }) {
           </div>
         )}
       </div>
-    </div>
+    </CollapsibleCard>
   );
 }

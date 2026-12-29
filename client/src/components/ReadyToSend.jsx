@@ -1,9 +1,13 @@
 // The light next to "mark as sent": green when nothing is left to look at in
 // the built résumé. It warns, it never stops you from sending.
-export default function ReadyToSend({ check }) {
+// onShowCheck: opens the Posting check card if it was folded.
+export default function ReadyToSend({ check, onShowCheck }) {
   if (!check?.ready) return null;
   const { ok, checks, warnings } = check.send;
-  const showCard = () => document.getElementById("posting-check")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const showCard = () => {
+    onShowCheck();
+    document.getElementById("posting-check")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   return (
     <div className={`alert ${ok ? "alert-success" : "alert-light border-warning"} py-2 px-3 mt-3 mb-0`} role="status">
       <div className="d-flex flex-wrap justify-content-between gap-2">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchSimilar } from "../api.js";
+import CollapsibleCard from "./CollapsibleCard.jsx";
 
 // The saved postings most like this one (same stack, role, industry) and how
 // each went — computed on the server from the saved posting texts, no model
@@ -28,8 +29,7 @@ export default function SimilarPostingsCard({ folder, stageLabels }) {
   };
 
   return (
-    <div className="card mb-4">
-      <div className="card-header">🔎 Similar postings you saved</div>
+    <CollapsibleCard name="similar" title="🔎 Similar postings you saved">
       <ul className="list-group list-group-flush">
         {list.map((r) => (
           <li key={r.folder} className="list-group-item">
@@ -52,6 +52,6 @@ export default function SimilarPostingsCard({ folder, stageLabels }) {
           </li>
         ))}
       </ul>
-    </div>
+    </CollapsibleCard>
   );
 }

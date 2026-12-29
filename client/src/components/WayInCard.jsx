@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addWayInPerson, fetchWayIn, logWayIn, markWayInReply, undoWayIn, updateRecruiterStatus } from "../api.js";
+import CollapsibleCard from "./CollapsibleCard.jsx";
 
 // "Way in": who to write to at this company, a message to start from, and
 // what was sent. Nothing is sent from here — the user sends it on LinkedIn or
@@ -65,14 +66,19 @@ export default function WayInCard({ folder, stage }) {
   }
 
   return (
-    <div className="card mb-4" ref={box} style={{ scrollMarginTop: 80 }}>
-      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>🚪 Way in: write to someone at {card.company}</span>
+    <CollapsibleCard
+      name="way_in"
+      title={`🚪 Way in: write to someone at ${card.company}`}
+      openWhen={jumpHere}
+      ref={box}
+      style={{ scrollMarginTop: 80 }}
+      aside={
         <span className="small text-muted fw-normal"
           title="A free LinkedIn account can add a note to only a few invites a month. Counted from what you log here.">
           Invites with a note this month: {card.notes.used} of about {card.notes.perMonth}
         </span>
-      </div>
+      }
+    >
       <div className="card-body">
         {error && <div className="alert alert-danger py-2 px-3" role="alert">{error}</div>}
 
@@ -131,7 +137,7 @@ export default function WayInCard({ folder, stage }) {
             onUndo={(e) => run(() => undoWayIn(folder, e.id))} />
         )}
       </div>
-    </div>
+    </CollapsibleCard>
   );
 }
 

@@ -133,6 +133,36 @@ body {
   padding: 18px;
 }
 
+/* Cards that fold down to their title (CollapsibleCard.jsx). The clip box
+   takes over the card's bottom corners, since what's inside is no longer a
+   direct child of .card. */
+.fold-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border: 0;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+}
+.card-header > .fold-toggle { flex: 1 1 auto; }
+.fold-toggle:hover { background: rgba(11, 11, 11, 0.06); }
+.fold-chevron { color: #898781; transition: transform 0.2s; }
+.fold-toggle[aria-expanded="false"] .fold-chevron { transform: rotate(-90deg); }
+.fold-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease; }
+.fold-closed { grid-template-rows: 0fr; }
+.fold-clip { min-width: 0; min-height: 0; overflow: hidden; }
+.card > .fold-body > .fold-clip { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.card-header:has(+ .fold-closed) { border-bottom-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .fold-body, .fold-chevron { transition: none; }
+}
+
 /* ---- Stat tiles ---- */
 .stat-card {
   background: var(--surface);

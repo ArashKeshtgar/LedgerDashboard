@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchInterviews } from "../api.js";
+import CollapsibleCard from "./CollapsibleCard.jsx";
 
 // The interviews held for this application and the questions asked in each,
 // from the question bank (Interviews page). Nothing shows until there's one.
@@ -15,11 +16,8 @@ export default function InterviewsCard({ folder }) {
   if (held.length === 0) return null;
 
   return (
-    <div className="card mb-4">
-      <div className="card-header d-flex justify-content-between align-items-center">
-        <span>🎤 Interviews</span>
-        <Link to="/interviews" className="small">Question bank →</Link>
-      </div>
+    <CollapsibleCard name="interviews" title="🎤 Interviews"
+      aside={<Link to="/interviews" className="small">Question bank →</Link>}>
       <ul className="list-group list-group-flush">
         {held.map((i) => {
           const asked = bank.questions.filter((q) => q.asked_in?.includes(i.id));
@@ -41,6 +39,6 @@ export default function InterviewsCard({ folder }) {
           );
         })}
       </ul>
-    </div>
+    </CollapsibleCard>
   );
 }

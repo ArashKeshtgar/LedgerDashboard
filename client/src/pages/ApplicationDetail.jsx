@@ -15,6 +15,8 @@ import {
 } from "../api.js";
 import StageTimeline from "../components/StageTimeline.jsx";
 import { nextStage } from "../nextStage.js";
+import CollapsibleCard, { FoldBody, FoldToggle } from "../components/CollapsibleCard.jsx";
+import { useFold } from "../useFold.js";
 import ContactCard from "../components/ContactCard.jsx";
 import WayInCard from "../components/WayInCard.jsx";
 import ContactEditor from "../components/ContactEditor.jsx";
@@ -230,6 +232,9 @@ export default function ApplicationDetail() {
   const [rejectError, setRejectError] = useState(null);
   const [undoPending, setUndoPending] = useState(false);
   const [undoError, setUndoError] = useState(null);
+  const postingFold = useFold("posting");
+  // Counts the clicks on "Posting check" in the ready light: each one opens the card.
+  const [checkJumps, setCheckJumps] = useState(0);
 
   useEffect(() => {
     setApp(null);
@@ -617,7 +622,7 @@ export default function ApplicationDetail() {
             </div>
           )}
 
-          {packageBuilt && <ReadyToSend check={postingCheck.check} />}
+          {packageBuilt && <ReadyToSend check={postingCheck.check} onShowCheck={() => setCheckJumps((n) => n + 1)} />}
 
           {!unscored && !offerBuild && (
             <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
@@ -794,7 +799,8 @@ export default function ApplicationDetail() {
           <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
             <div>
               <h4 className="mb-0 page-title">
-                {app.company} <TrackBadge track={trackOf(app)} always />
+                <FoldToggle fold={postingFold}>{app.company}</FoldToggle>{" "}
+                <TrackBadge track={trackOf(app)} always />
               </h4>
               <div className="text-muted">
                 {app.role}
@@ -811,6 +817,7 @@ export default function ApplicationDetail() {
             </div>
           </div>
 
+          <FoldBody fold={postingFold}>
           <hr />
 
           <div className="row">
@@ -869,6 +876,7 @@ export default function ApplicationDetail() {
               fullWidth
             />
           </div>
+          </FoldBody>
         </div>
       </div>
 
@@ -877,8 +885,7 @@ export default function ApplicationDetail() {
       <WayInCard folder={app.folder} stage={app.stage} />
 
       {stages.stages && stages.stages.length > 0 && (
-        <div className="card mb-4">
-          <div className="card-header">Pipeline stage</div>
+        <CollapsibleCard name="stage" title="Pipeline stage">
           <div className="card-body">
             <StageTimeline
               stages={stages.stages}
@@ -1003,43 +1010,42 @@ export default function ApplicationDetail() {
               </div>
             )}
           </div>
-        </div>
+        </CollapsibleCard>
       )}
 
       <SimilarPostingsCard folder={app.folder} stageLabels={stageLabels} />
 
-      {packageBuilt && <PostingCheckCard {...postingCheck} />}
+      {packageBuilt && <PostingCheckCard {...postingCheck} openWhen={checkJumps} />}
 
       {app.matchReport && (
-        <div className="card mb-4">
-          <div className="card-header">Match Report</div>
+        <CollapsibleCard name="match_report" title="Match Report">
           <div className="card-body">
             <pre className="mb-0" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>
               {app.matchReport}
             </pre>
           </div>
-        </div>
+        </CollapsibleCard>
       )}
 
       <InterviewsCard folder={app.folder} />
 
       {app.interviewQuestions && (
-        <div className="card mb-4">
-          <div className="card-header">Interview Questions</div>
+        <CollapsibleCard name="interview_questions" title="Interview Questions">
           <div className="card-body">
             <pre className="mb-0" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>
               {app.interviewQuestions}
             </pre>
           </div>
-        </div>
+        </CollapsibleCard>
       )}
 
       <PackageCostCard usage={app.usage} />
 
       {app.files && app.files.length > 0 && (
-        <div className="card mb-4">
-          <div className="card-header d-flex justify-content-between align-items-center">
-            <span>Files in application folder</span>
+        <CollapsibleCard
+          name="files"
+          title="Files in application folder"
+          aside={
             <div className="d-flex align-items-start gap-2">
               {packageBuilt && (
                 <Link to={`/resume/${encodeURIComponent(app.folder)}`} className="btn btn-sm btn-outline-primary">
@@ -1048,7 +1054,8 @@ export default function ApplicationDetail() {
               )}
               <SaveToPcButton folder={app.folder} files={app.files} />
             </div>
-          </div>
+          }
+        >
           <ul className="list-group list-group-flush">
             {app.files.map((f) => (
               <li key={f} className="list-group-item">
@@ -1056,7 +1063,7 @@ export default function ApplicationDetail() {
               </li>
             ))}
           </ul>
-        </div>
+        </CollapsibleCard>
       )}
     </div>
   );
